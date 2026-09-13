@@ -1,0 +1,84 @@
+{
+  "name": "envos-app",
+  "version": "0.1.0",
+  "description": "Build Node.js apps for EnvOS: a typed client, live card updates, triggers, test helpers, and a scaffolder made for AI-assisted coding.",
+  "keywords": [
+    "envos",
+    "microclimates",
+    "iot",
+    "greenhouse",
+    "environmental-control",
+    "agriculture",
+    "controlled-environment-agriculture",
+    "sdk"
+  ],
+  "homepage": "https://github.com/microclimates/envos-app#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/microclimates/envos-app.git"
+  },
+  "bugs": {
+    "url": "https://github.com/microclimates/envos-app/issues"
+  },
+  "license": "MIT",
+  "author": "Microclimates, Inc. (https://www.microclimates.com)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    },
+    "./portal": {
+      "types": "./dist/portal/index.d.ts",
+      "default": "./dist/portal/index.js"
+    },
+    "./schema/envos.schema.json": "./schema/envos.schema.json",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "envos-app": "dist/cli/index.js"
+  },
+  "files": [
+    "dist",
+    "src",
+    "templates",
+    "agents",
+    "schema",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build": "npm run clean && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p examples/tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:live": "vitest run test/live",
+    "check": "npm run lint && npm run build && npm run typecheck && npm test",
+    "smoke": "node scripts/smoke-template.mjs",
+    "sync:openapi": "node scripts/sync-openapi.mjs",
+    "docs:api": "typedoc",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "ws": "^8.21.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.18.0",
+    "@types/ws": "^8.18.1",
+    "eslint": "^10.10.0",
+    "typedoc": "^0.28.20",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.70.0",
+    "vitest": "^5.0.0"
+  }
+}

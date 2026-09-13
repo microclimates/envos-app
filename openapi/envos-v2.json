@@ -1,0 +1,3169 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "EnvOS Edge",
+    "version": "unknown",
+    "summary": "The complete environmental control system running on this server — every card, every wire, every reading. Your devices. Your data. On your terms.",
+    "description": "This document describes the complete environmental control system running on **this**\nEnvOS server — every sensor, every setpoint, every connection between them. You are not\ntalking to a cloud that polled your building an hour ago. You are talking to the machine\non site, in real time.\n\nEverything the screen shows, the API can read. Everything an operator can change,\nthe API can change. Your developer, your integrator, or your own scripts can bring EnvOS\ntogether with the rest of your operation — no gateway to negotiate, no vendor lock-in,\nno waiting on a roadmap.\n\n---\n\n## The Model: Cards and Wires\n\nEnvOS models an entire site with two ideas.\n\nA **card** is one thing that matters: a sensor, a controller, a relay, a camera, a\nclimate monitor, an irrigation program.\n\nA **wire** carries one card's output into another card's input. Wires are how a\ntemperature reading becomes a heating decision becomes a relay closing.\n\nIn graph terms, cards are the nodes and wires are the edges. Two ideas, and the entire\nfacility is described. A greenhouse in Ontario and a lakeside lodge in Minnesota run the\nsame API — only their cards differ.\n\n### Anatomy of a card\n\nEvery card carries four parts:\n\n| Part | What it is | Writable |\n|------|------------|----------|\n| `id` | Unique instance identifier within this site's graph. | no |\n| `component` | The class definition: every field the card supports, with labels, data types, units, ranges, enumerated choices and runnable tasks. | no |\n| `config` | How this instance is set up — title, zone, tags, notes, sensor bindings, and its outbound `wires`. | `PUT /cards/{id}/config` |\n| `state` | What it is doing, split into `in` and `out` (see *Reading and Writing State*). | `state.in` only, via `PUT /cards/{id}/input` |\n\n### Class and instance\n\n`component.id` is the **class** — `mcc-multi-climate`, `mcd-shl-ht`, `mcp-temperature`.\nEvery card of the same class carries an identical `component` section: same field\ndefinitions, same units, same ranges, same task list. It is the card's type, and it is\nimmutable at runtime.\n\n`card.id` is the **instance**. `config` and `state` hold instance data. Two cards of the\nsame class generally have the same field *shape* in `config` and `state`, though it can\nvary slightly — a climate monitor bound to three sensors has more keys than one bound to\na single sensor. That is why `GET /schemas` generates from live instances rather than\nfrom the class: what you get back is the shape of the card that is actually running.\n\n### Wires: each card owns its outbound edges\n\nA card's wires live in `config.wires`. Each wire names one `state.out` key on **this**\ncard and one `state.in` key on a destination card:\n\n```\n{\n  \"id\":   \"86925e48.3ba41\",\n  \"from\": \"e69cc8ee.f41488\",   // this card\n  \"out\":  \"tempC-d1\",          // its state.out key\n  \"to\":   \"bdb1f68d.7cefb8\",   // destination card\n  \"in\":   \"temp-ws01\",         // destination state.in key\n  \"op\":   \"\",                  // \"\" = send on every change\n  \"value\": null,               // constant compared against, when op is set\n  \"delaySecs\": 0\n}\n```\n\nSet `op` to `==`, `!=`, `<`, `<=`, `>`, `>=`, `blk` or `!blk` and the wire fires only\nwhen the output compares that way against `value` — that is how a health flag becomes a\nrelay command. `delaySecs` holds the send. `mgr` records who maintains the wire:\n`\"from\"`, `\"to\"`, or `\"\"` for one a person drew by hand.\n\n`GET /wires` walks every card, flattens all of their `config.wires`, resolves both\nendpoints to titles and categories, and returns the whole directed graph in one call —\nso you can trace cause and effect across the site without reading 200 cards.\n\n### The card categories\n\n`component.category` is the single most useful field for understanding where a card sits\nin the physical site. Four of its values carry the entire signal path, and the split\nbetween them is the split between **what** you care about and **how** it gets done.\n\n**`device`** — a physical piece of IoT hardware. A device card holds the driver: it knows\nwhether the hardware reads, writes, or both, and how to talk to it. Its state is\neverything knowable about that unit — for a wireless LoRa sensor that means join\nparameters, RSSI, battery level, device settings, raw readings and I/O state. Device\ncards connect an EnvOS server to the equipment. They are the *how*. They say nothing\nabout why you installed the thing.\n\n**`monitor`** — a piece of your environment. A climate monitor is one microclimate in the\noperation; a scale monitor is the weight of something real. It separates the *what* (the\nweight of a tray of plants) from the *how* (the device reading a voltage change). Monitor\ncards are what operators live in day to day. Most people meet the device cards once,\nduring provisioning, and then again only if something breaks.\n\n**`control`** — something that can be exerted on the environment. A humidity control\nshows a 0–100% scale: how much of the available capacity is being applied right now.\nSlide it and you are controlling the environment directly. Underneath, that one control\nmay be wired to five digital outputs staged across the range (0–10% brings on the first,\n10–30% the next), or to a single 0–10 VDC device that takes the percentage straight, or\nto both at once. The control card is the environmental control being exerted; the device\ncards behind it are how.\n\n**`automation`** — the decision maker. An automation card reads monitor cards to\nunderstand the environment, applies recipes, setpoints and built-in formulas, and sends\ncontrol signals to control cards when change is needed. **Automation cards talk only to\nmonitors and controls — never directly to devices.**\n\nThat gives the signal path across a healthy site:\n\n```\ndevice ──▶ monitor ──▶ automation ──▶ control ──▶ device\n  (how)     (what)     (decide)      (what)      (how)\n```\n\nCategory is a first-class filter, so any layer of the site is one call away:\n\n```\nGET /cards?filter=component.category=\"automation\"\n```\n\nTwo further values sit off that path:\n\n**`setting`** — the site itself. Exactly one card, `mc-controller-device`, this EnvOS\nedge controller. Its `config` holds the site-wide conventions everything else is read\nagainst: `timezone`, `dayTime`/`nightTime` (the hours this operation calls day and\nnight), `tempUnits` (`F` or `C`), the software OTA tag, and the SMS numbers and email\naddresses that warnings and alerts go to. Its `state.out` carries a whole-site rollup —\n`health` and `alertCards`, the cards currently alerting — which makes it the cheapest\nanswer to *is anything wrong here?* Settings, not readings: changing one affects the\nentire site.\n\n**`map`** — a UI surface. A facility map with cards placed over a floorplan, an SVG\ndiagram screen, or an embedded web page. Map cards have no inputs, no outputs and no\nwires; they reference other cards for display and measure or control nothing themselves.\n\n### Front and back of the card\n\nIn the EnvOS web app, each card is drawn like a playing card, with an icon that flips it\nover. That flip maps exactly onto this API:\n\n- **Front side** — the card's current state. This is `state.out`.\n- **Back side** — the card's configuration. This is `config`.\n\nWhen an operator changes something on the front of a card, the change is sent to\n`state.in`. The card is notified server-side, decides what to do with it, and sets its\nown `state.out`. The API does exactly the same thing through\n`PUT /cards/{id}/input`. There is no third path.\n\n### The nouns are in this document\n\nBecause the card set is specific to this server, the **full data model of every card\ninstalled here is inlined below under `components/schemas`** — real field names, real\nunits, real ranges, marked for what is writable and what is readback, and tagged with\n`x-class` and `x-category`. The same models are served live by `GET /schemas`. Scroll\ndown; that list is your site.\n\n---\n\n## Edge Server URL\n\nEach edge server has a unique host name, visible in the browser URL bar when you are\nusing that server. The API lives on that host under `/api/v2`.\n\n```\nhttps://cXXXX-YYYY.microclimates.com/api/v2\n```\n\nOn the same local network, with the server's IP address, you can address it directly:\n\n```\nhttps://{local IP address}:8443/api/v2\n```\n\nPort 8443 is the exposed local HTTPS port on an EnvOS Edge device, 42443 is the port for a Veeahub.\n\nTwo routes exist outside the operation list below. `GET /` returns a route index naming\nthis contract and the data model, and `GET /openapi.json` returns this document itself,\nregenerated from the live controller on every request.\n\n---\n\n## Authorization\n\nTwo ways in, for two different callers.\n\n**Service token** — for programs, scripts and integrations. Pass the token in the\n`Authorization` header:\n\n```\nAuthorization: Bearer eb4b8e6c-0e51-4f96-bec2-1e5b1a9b2009\n```\n\n**User session** — for anything acting on behalf of a signed-in person. Pass the session\ncookie and EnvOS applies that person's own permissions:\n\n```\nCookie: session_id={session}\n```\n\nThe distinction matters. A service token carries the authority you granted the\nintegration. A user session carries the authority of the human behind it — a read-only\noperator stays read-only, no matter what is calling.\n\nWrites are additionally checked against the caller's role: changing `config` requires\n`admin` or `config` authority, and sending inputs or running tasks requires `admin`,\n`config` or `control`.\n\nRequests arriving without valid credentials are turned away before they reach the API.\n\n---\n\n## Security\n\nHTTPS only. Requests and responses are encrypted in transit.\n\nResource IDs and query parameters appear in the URL, but **all resource data travels in\nthe request and response body**, so your readings and settings never land in a server\naccess log.\n\nEvery API response is sent `Cache-Control: no-store`. Your data is not held in any\nintermediate cache.\n\nIf a token is ever compromised, revoke it and issue a new one; the old token stops\nworking immediately.\n\n---\n\n## Requests\n\n### Headers\n\n- **authorization** — see *Authorization* above.\n- **content-type** — `application/json` for requests with a body.\n\n### Bodies\n\nWrite requests take JSON, and they take **only the fields you are changing**. EnvOS\nmerges them; it does not replace the card. There is no read-modify-write cycle and no\nrisk of clobbering a field you never touched.\n\n```json\n{ \"notes\": \"Serviced 2026-08-26 — replaced humidity sensor\" }\n```\n\nNote there is no wrapping object. The URL already says which section you are writing.\n\n---\n\n## Reading and Writing State\n\nEvery card splits its state in two, and the split is the whole safety model:\n\n- **`state.in`** is the command surface — what you are asking the card to do. Writable\n  via `PUT /cards/{id}/input`. Anyone with authority can write here.\n- **`state.out`** is the readback — what the card actually reports. **Only the card ever\n  writes its own `state.out`**, which makes it the authoritative state. It is marked\n  `readOnly` in every schema below, and there is no route that writes it.\n\nA write to `state.in` is a request, not a result. The card is notified, applies its own\nlogic — clamping, staging, interlocks, hysteresis, resource locks — and then publishes\nwhatever it decided into `state.out`. Read `state.out` back to learn what actually\nhappened; do not assume your input became the output.\n\nYou never fight the system over who owns a value. You state intent on `in`; the card\nreports reality on `out`.\n\nWrites are **queued**. A `200` means the change was accepted onto the card's input queue,\nnot that the card has finished processing it.\n\nTo take a card out of service:\n\n```json\nPUT /cards/{id}/input     { \"running\": false }\n```\n\nAn out-of-service card stops acting on inputs and will not start tasks.\n\nEach schema also carries an `x-write` hint naming the exact method and path that writes\nthat section — so a client can be generated straight from this document.\n\n---\n\n## Running Tasks\n\nSome cards publish **tasks** — named, multi-step operations with parameters, listed in\n`component.tasks` (and customized per instance in `config.tasks`). Fill a tank. Irrigate\na zone. Pause.\n\nThere are two ways to start one.\n\nBy key, with explicit parameters:\n\n```json\nPOST /cards/{id}/run\n{ \"key\": \"irrigate\", \"name\": \"Irrigate Plants\", \"inputs\": { \"mins\": 20, \"pct\": 10 } }\n```\n\nOr by name, letting the card supply the task's own defaults:\n\n```json\nPUT /cards/{id}/input     { \"queueTask\": \"Irrigate Plants\" }\n```\n\nRunning tasks appear in `state.out.tasks`, and the active one in\n`state.out.currentTask`. Cancel by name:\n\n```json\nPUT /cards/{id}/input     { \"stopTask\": \"Irrigate Plants\" }\n```\n\nTasks declare mutexes, so a card serializes work that must not overlap; a queued task\nwaits rather than colliding. A card that is out of service (`state.in.running` is false)\naccepts the request and logs it, but does not start the task.\n\n---\n\n## Finding Things\n\n`GET /cards` accepts a real filter language, evaluated on the server. Filter on any\nfield of the card, nested paths included, with `AND`, `OR`, `NOT`, parentheses and the\noperators `=`, `!=`, `<`, `<=`, `>`, `>=` and `:` (substring):\n\n```\nGET /cards?filter=config.zone=\"Pump Room\"\nGET /cards?filter=component.category=\"monitor\" AND state.out.health!=\"ok\"\nGET /cards?filter=config.title:\"Cam\"\nGET /cards?filter=config.tags:\"LoRaWAN\"\n```\n\nTwo things to know about the comparison. It is loose, so compare booleans as `1` and `0`\n(`state.out.running=1`), not `true` and `false`. And `:` is a substring test that\nstringifies the field first, which is what makes it work on arrays like `config.tags`.\n\nFiltering applies to `GET /cards` only, and it runs against the restricted field set that\nroute returns: `id`, `component.id`, `component.category`, `component.mfr`,\n`component.model`, `config.title`, `config.subTitle`, `config.zone`, `config.tags`,\n`state.out.running` and `state.out.health`. To filter on anything deeper, list the cards\nfirst and then fetch the ones you want with `GET /cards/{id}`, which returns everything.\n\nTrim any card response to just the fields you need:\n\n```\nGET /cards?include=id,config.title\nGET /cards/{id}?include=id,state.out.temp,state.out.vpd\n```\n\nBoth routes take a comma-separated list of ids, so one round trip can fetch several\ncards — or several schemas:\n\n```\nGET /cards/33002660.88319a,bdb1f68d.7cefb8\nGET /schemas/33002660.88319a,bdb1f68d.7cefb8\n```\n\nAsk for a parameter EnvOS does not recognize and it will tell you so with a `400` rather\nthan quietly ignoring it and handing back everything. Guessing wrong should never look\nlike success.\n\n---\n\n## History and Events\n\nEvery numeric and boolean field a card reports is retained as a time series, and every\nnotable event is logged. Both are queryable per card.\n\n```\nGET /cards/{id}/history/metrics\nGET /cards/{id}/history?period=last_24h&metrics=temp,humid&interval=15m\nGET /cards/{id}/history?from=2026-08-01T00:00:00Z&to=2026-08-02T00:00:00Z&interval=1h\nGET /cards/{id}/history/summary?period=last_7d\nGET /cards/{id}/eventlog?period=last_24h&level=error\n```\n\nStart with `GET /cards/{id}/history/metrics` — it lists exactly what that card keeps, by\nkey and label. String fields are not retained; only `num` and `bool` outputs are.\n\n**Time window.** Either a named `period` (`last_5m` … `last_5y`) or an ISO `from`/`to`\npair. Give neither and you get the last 24 hours. An unrecognized `period` is a `400`,\nwith the valid list in the message.\n\n**Resolution.** `interval` takes `15s`, `5m`, `1h`, `1d`. Omit it and EnvOS picks a step\nthat lands near 100 points across the window, floored at one minute.\n\n**Summary** returns per-metric `min`, `max`, `avg`, `current`, `count`, `delta` and a\n`trend` of `rising` / `falling` / `stable` — plus a plain-English `narrative` of the\nwhole window, ready to hand to a person or a language model.\n\n**Formats.** `/history` and `/eventlog` also return CSV with `format=csv`, and the\nevent log adds `format=text` for a line-per-event view. `/history/summary` is JSON only.\n\n---\n\n## Responses\n\nEvery successful response wraps its payload in the same envelope, so a client always\nknows where it stands:\n\n```json\n{\n  \"status\": \"ok\",\n  \"envos_version\": \"2026.8.7\",\n  \"legal\": \"Copyright (c) 2026 Microclimates, Inc.\",\n  \"cards\": [ ... ]\n}\n```\n\nEvery failure uses one shape — same fields, every time, whatever went wrong:\n\n```json\n{\n  \"status\": \"error\",\n  \"code\": 404,\n  \"error\": \"Card with ID \\\"abc\\\" not found\",\n  \"envos_version\": \"2026.8.7\",\n  \"legal\": \"Copyright (c) 2026 Microclimates, Inc.\"\n}\n```\n\n### Status Codes\n\n**200** *OK* — Everything went according to plan, and the results are as documented.\n\n**400** *Bad Request* — The request was rejected: an unknown query parameter, an\nunrecognized period, or a metric this card does not keep. The reason is in `error`.\n\n**404** *Not Found* — No card on this server has that ID.\n\n**500** *Internal Server Error* — Something went wrong on our end. The response body\nusually says what.\n\n**502** *Bad Gateway* — The event-log store did not answer. The card is fine; its archive\nis temporarily unreachable.\n\n---\n\n## Also Available: MCP\n\nThis same system is exposed to AI agents over the **Model Context Protocol** at\n`/mcp/` — the cards, the wires, the history, and guarded write access, ready for\na language model to use directly. Same server, same authorization, same data.\n\n---\n\n*Every card on this server is documented below. Its fields are real, its units are real,\nand what you read here is what is running right now.*",
+    "contact": {
+      "name": "Microclimates",
+      "url": "https://www.microclimates.com"
+    },
+    "license": {
+      "name": "Microclimates Terms of Service",
+      "url": "https://www.microclimates.com/terms-of-service"
+    }
+  },
+  "servers": [
+    {
+      "url": "/api/v2",
+      "description": "Per-site path (host is the site)."
+    }
+  ],
+  "security": [
+    {
+      "BearerAuth": []
+    },
+    {
+      "SessionCookie": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Cards",
+      "description": "Read the nodes of the graph. `GET /cards` lists a restricted field set and is the only route that filters; `GET /cards/{id}` returns the whole card."
+    },
+    {
+      "name": "Writes",
+      "description": "Change a card. Config is the back of the card, input is the front, run starts a task. All three take a bare partial body and queue the change."
+    },
+    {
+      "name": "Data Model",
+      "description": "JSON Schema generated from the live card instances on this server — field types, units, ranges, and `x-write` hints."
+    },
+    {
+      "name": "History",
+      "description": "Time series and computed summaries for the numeric and boolean fields a card reports."
+    },
+    {
+      "name": "Events",
+      "description": "Per-card event log: state changes, alerts, task activity."
+    },
+    {
+      "name": "Graph",
+      "description": "The wires — every directed edge between cards on this server."
+    },
+    {
+      "name": "Service",
+      "description": "Liveness and version."
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Service-to-service token."
+      },
+      "SessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "session_id",
+        "description": "Person session (browser or mcp: connector)."
+      }
+    },
+    "schemas": {
+      "Ok": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ],
+            "examples": [
+              "ok"
+            ]
+          },
+          "envos_version": {
+            "type": "string",
+            "examples": [
+              "2026.8.7"
+            ]
+          },
+          "legal": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "envos_version",
+          "legal"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "description": "Uniform error envelope for every non-2xx JSON response.",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "error"
+            ],
+            "examples": [
+              "error"
+            ]
+          },
+          "code": {
+            "type": "integer",
+            "examples": [
+              404
+            ]
+          },
+          "error": {
+            "type": "string",
+            "examples": [
+              "Card with ID \"abc\" not found"
+            ]
+          },
+          "envos_version": {
+            "type": "string"
+          },
+          "legal": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "code",
+          "error"
+        ]
+      },
+      "Card": {
+        "type": "object",
+        "description": "Structural envelope shared by every card — the node type of the graph. The concrete per-instance models for THIS server are inlined below (one component per card) and are also served by GET /schemas.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique card instance identifier.",
+            "examples": [
+              "33002660.88319a"
+            ]
+          },
+          "component": {
+            "type": "object",
+            "description": "The card CLASS. Identical for every instance of the same component.id, and immutable at runtime. Carries the definition of every field the card supports.",
+            "additionalProperties": true,
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Component class id, e.g. mcc-multi-climate.",
+                "examples": [
+                  "mcc-multi-climate"
+                ]
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "device",
+                  "monitor",
+                  "control",
+                  "automation"
+                ],
+                "description": "Where the card sits in the site model. device = physical hardware and its driver (the how). monitor = a measured piece of the environment (the what). control = an effect exerted on the environment, expressed 0-100% of available capacity (the what). automation = reads monitors, applies recipes and setpoints, and drives controls; never touches devices directly."
+              },
+              "activeVersion": {
+                "type": "string",
+                "description": "Class version running on this server."
+              },
+              "mfr": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              },
+              "image": {
+                "type": "string",
+                "description": "Class artwork used by the web app."
+              },
+              "configs": {
+                "type": "array",
+                "description": "Config field definitions (key,label,dataType,enum,numMin,numMax,unit).",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "inputs": {
+                "type": "array",
+                "description": "state.in field definitions.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "outputs": {
+                "type": "array",
+                "description": "state.out field definitions.",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "tasks": {
+                "type": "array",
+                "description": "Runnable tasks this class publishes. Start one with POST /cards/{id}/run.",
+                "items": {
+                  "$ref": "#/components/schemas/TaskDef"
+                }
+              },
+              "alertSpecs": {
+                "type": "array",
+                "description": "Alert/warning conditions the class can raise.",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "config": {
+            "type": "object",
+            "description": "Instance configuration — the BACK of the card in the web app. Writable via PUT /cards/{id}/config (bare partial body). Beyond the common keys below, each class adds its own; see GET /schemas/{id}.",
+            "additionalProperties": true,
+            "properties": {
+              "title": {
+                "type": "string",
+                "examples": [
+                  "Pump Room"
+                ]
+              },
+              "subTitle": {
+                "type": "string"
+              },
+              "zone": {
+                "type": "string",
+                "description": "Physical zone or location."
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "notes": {
+                "type": "string",
+                "description": "Free-text user notes."
+              },
+              "sortPos": {
+                "type": "string",
+                "description": "Sort position for display ordering."
+              },
+              "wires": {
+                "type": "array",
+                "description": "This card's OUTBOUND edges. Each card owns the wires that leave it; GET /wires is the flattened graph of all of them.",
+                "items": {
+                  "$ref": "#/components/schemas/CardWire"
+                }
+              },
+              "tasks": {
+                "type": "array",
+                "description": "Instance-level task presets and overrides.",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "state": {
+            "type": "object",
+            "properties": {
+              "in": {
+                "type": "object",
+                "description": "Command surface — what you are ASKING the card to do. Writable via PUT /cards/{id}/input (bare partial body). Set running:false to take the card out of service. A write here is a request, not a result.",
+                "additionalProperties": true,
+                "properties": {
+                  "running": {
+                    "type": "boolean",
+                    "description": "In-service state. Set false to take the card out of service."
+                  },
+                  "alert": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "description": "Set to inject an alert state."
+                  },
+                  "warning": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "description": "Set to inject a warning state."
+                  },
+                  "queueTask": {
+                    "type": "string",
+                    "description": "Start a task by its display name, using the task's own defaults."
+                  },
+                  "stopTask": {
+                    "type": "string",
+                    "description": "Cancel running tasks with this display name."
+                  }
+                }
+              },
+              "out": {
+                "type": "object",
+                "readOnly": true,
+                "description": "Readback — the FRONT of the card in the web app, and the authoritative state. Only the card writes here; no route does. Read it back to learn what the card actually did with your input.",
+                "additionalProperties": true,
+                "properties": {
+                  "running": {
+                    "type": "boolean",
+                    "description": "Current in-service state."
+                  },
+                  "health": {
+                    "type": "string",
+                    "enum": [
+                      "ok",
+                      "warn",
+                      "alert"
+                    ],
+                    "description": "Aggregate card health."
+                  },
+                  "alerts": {
+                    "type": "array",
+                    "description": "Active alert conditions."
+                  },
+                  "warnings": {
+                    "type": "array",
+                    "description": "Active warning conditions."
+                  },
+                  "tasks": {
+                    "type": "array",
+                    "description": "Queued and running tasks, newest first."
+                  },
+                  "currentTask": {
+                    "type": "string",
+                    "description": "Display name of the task currently running."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "CardSummary": {
+        "type": "object",
+        "description": "The restricted card shape returned by GET /cards. Filtering and projection on that route apply to these fields only — fetch GET /cards/{id} for the complete card.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique card instance identifier.",
+            "examples": [
+              "33002660.88319a"
+            ]
+          },
+          "component": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Component class id.",
+                "examples": [
+                  "mcc-multi-climate"
+                ]
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "device",
+                  "monitor",
+                  "control",
+                  "automation"
+                ],
+                "description": "Where the card sits in the site model. device = physical hardware and its driver (the how). monitor = a measured piece of the environment (the what). control = an effect exerted on the environment, expressed 0-100% of available capacity (the what). automation = reads monitors, applies recipes and setpoints, and drives controls; never touches devices directly."
+              },
+              "mfr": {
+                "type": "string",
+                "description": "Manufacturer."
+              },
+              "model": {
+                "type": "string",
+                "description": "Model."
+              }
+            }
+          },
+          "config": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "examples": [
+                  "Pump Room"
+                ]
+              },
+              "subTitle": {
+                "type": "string"
+              },
+              "zone": {
+                "type": "string",
+                "description": "Physical zone or location.",
+                "examples": [
+                  "Pump Room"
+                ]
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "state": {
+            "type": "object",
+            "properties": {
+              "out": {
+                "type": "object",
+                "readOnly": true,
+                "properties": {
+                  "running": {
+                    "type": "boolean",
+                    "description": "In service."
+                  },
+                  "health": {
+                    "type": "string",
+                    "enum": [
+                      "ok",
+                      "warn",
+                      "alert"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "CardWire": {
+        "type": "object",
+        "description": "A wire as stored on the source card, in config.wires. Directed: it carries one state.out value from this card into one state.in key on another card.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique wire identifier."
+          },
+          "from": {
+            "type": "string",
+            "description": "Source card id (this card)."
+          },
+          "out": {
+            "type": "string",
+            "description": "The state.out key on the source card whose value is sent."
+          },
+          "outType": {
+            "type": "string",
+            "enum": [
+              "num",
+              "str",
+              "bool",
+              ""
+            ],
+            "description": "Data type of the output value."
+          },
+          "to": {
+            "type": "string",
+            "description": "Destination card id."
+          },
+          "in": {
+            "type": "string",
+            "description": "The state.in key on the destination card that receives the value."
+          },
+          "inType": {
+            "type": "string",
+            "enum": [
+              "num",
+              "str",
+              "bool",
+              ""
+            ],
+            "description": "Expected data type of the input; allows rudimentary type translation."
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "",
+              "==",
+              "!=",
+              "<",
+              "<=",
+              ">",
+              ">=",
+              "blk",
+              "!blk"
+            ],
+            "description": "Condition operator. Empty string means \"send on every value change\". Comparison operators fire only when the output compares that way against `value`. \"blk\"/\"!blk\" test blank/not-blank."
+          },
+          "value": {
+            "type": [
+              "number",
+              "string",
+              "boolean",
+              "null"
+            ],
+            "description": "Constant compared against by `op` (null when op is empty)."
+          },
+          "mgr": {
+            "type": "string",
+            "enum": [
+              "from",
+              "to",
+              ""
+            ],
+            "description": "Who maintains this wire: \"from\" = source card, \"to\" = destination card, \"\" = drawn by hand."
+          },
+          "delaySecs": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Seconds to wait before sending the value."
+          }
+        }
+      },
+      "Wire": {
+        "type": "object",
+        "description": "One directed edge of the site graph, as returned by GET /wires — the same wire the source card stores in config.wires, with both endpoints resolved to a title and category so the graph is readable without fetching every card.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "examples": [
+              "86925e48.3ba41"
+            ]
+          },
+          "from": {
+            "$ref": "#/components/schemas/WireEndpoint"
+          },
+          "out": {
+            "type": "string",
+            "description": "The state.out key on the source card whose value is sent.",
+            "examples": [
+              "tempC-d1"
+            ]
+          },
+          "outType": {
+            "type": "string",
+            "enum": [
+              "num",
+              "str",
+              "bool",
+              ""
+            ]
+          },
+          "to": {
+            "$ref": "#/components/schemas/WireEndpoint"
+          },
+          "in": {
+            "type": "string",
+            "description": "The state.in key on the destination card that receives the value.",
+            "examples": [
+              "temp-ws01"
+            ]
+          },
+          "inType": {
+            "type": "string",
+            "enum": [
+              "num",
+              "str",
+              "bool",
+              ""
+            ]
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "",
+              "==",
+              "!=",
+              "<",
+              "<=",
+              ">",
+              ">=",
+              "blk",
+              "!blk"
+            ],
+            "description": "Condition operator. \"\" sends on every change."
+          },
+          "value": {
+            "type": [
+              "number",
+              "string",
+              "boolean",
+              "null"
+            ],
+            "description": "Constant compared against by `op`."
+          },
+          "mgr": {
+            "type": "string",
+            "enum": [
+              "from",
+              "to",
+              ""
+            ],
+            "description": "Who maintains this wire."
+          },
+          "delaySecs": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Seconds to wait before sending."
+          }
+        }
+      },
+      "WireEndpoint": {
+        "type": "object",
+        "description": "One end of a wire, resolved.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Card id.",
+            "examples": [
+              "e69cc8ee.f41488"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "Card title, or the id if the card is gone.",
+            "examples": [
+              "Weather Station"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "device",
+              "monitor",
+              "control",
+              "automation"
+            ],
+            "description": "Where the card sits in the site model. device = physical hardware and its driver (the how). monitor = a measured piece of the environment (the what). control = an effect exerted on the environment, expressed 0-100% of available capacity (the what). automation = reads monitors, applies recipes and setpoints, and drives controls; never touches devices directly."
+          }
+        }
+      },
+      "TaskDef": {
+        "type": "object",
+        "description": "A runnable task published by a card class.",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Task identifier. This is what POST /cards/{id}/run takes.",
+            "examples": [
+              "irrigate"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name. This is what state.in.queueTask / stopTask take.",
+            "examples": [
+              "Irrigate Plants"
+            ]
+          },
+          "mutex": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Resource locks this task holds while running. A task naming a lock another running task holds waits its turn. \"singleton\" excludes every other task on the card."
+          },
+          "inputs": {
+            "type": "array",
+            "description": "Parameter definitions. Supply values under `inputs` in the run body.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "dataType": {
+                  "type": "string",
+                  "enum": [
+                    "num",
+                    "str",
+                    "bool"
+                  ]
+                }
+              }
+            }
+          },
+          "defaults": {
+            "type": "object",
+            "description": "Default parameter values, used when the task is queued by name."
+          }
+        }
+      },
+      "TaskRun": {
+        "type": "object",
+        "description": "A task to start, as sent to POST /cards/{id}/run. The body IS the task — there is no wrapping object.",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Task identifier. Must match a key in that card's component.tasks.",
+            "examples": [
+              "irrigate"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name for the run. Shown in state.out.currentTask and used by state.in.stopTask to cancel it.",
+            "examples": [
+              "Irrigate Plants"
+            ]
+          },
+          "inputs": {
+            "type": "object",
+            "description": "Task parameters, keyed by the task definition's input keys. Omit one and the task's declared default applies.",
+            "additionalProperties": true,
+            "examples": [
+              {
+                "mins": 20,
+                "pct": 10
+              }
+            ]
+          },
+          "notes": {
+            "type": "string",
+            "description": "Free-text note recorded with the run."
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "additionalProperties": true
+      },
+      "Metric": {
+        "type": "object",
+        "description": "One retained time series on a card.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The state.out key. This is what you pass in ?metrics=.",
+            "examples": [
+              "temp"
+            ]
+          },
+          "metric": {
+            "type": "string",
+            "description": "Underlying time-series name.",
+            "examples": [
+              "card_temp_num"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "description": "Human-readable label.",
+            "examples": [
+              "Temperature"
+            ]
+          },
+          "dataType": {
+            "type": "string",
+            "enum": [
+              "num",
+              "bool"
+            ],
+            "description": "Only num and bool outputs are retained."
+          },
+          "unit": {
+            "type": "string",
+            "description": "Unit of measure, when the field declares one.",
+            "examples": [
+              "°F"
+            ]
+          }
+        }
+      },
+      "MetricSummary": {
+        "type": "object",
+        "description": "Computed statistics for one metric over the requested window.",
+        "properties": {
+          "label": {
+            "type": "string",
+            "examples": [
+              "Temperature"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "examples": [
+              "°F"
+            ]
+          },
+          "min": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "max": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "avg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "current": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Last value in the window."
+          },
+          "count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Number of samples in the window."
+          },
+          "delta": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Current value minus the first-quarter average."
+          },
+          "trend": {
+            "type": "string",
+            "enum": [
+              "rising",
+              "falling",
+              "stable"
+            ],
+            "description": "Direction of travel across the window (>2% change of magnitude)."
+          }
+        }
+      },
+      "EventLogEntry": {
+        "type": "object",
+        "description": "One event-log entry.",
+        "properties": {
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warn",
+              "error"
+            ]
+          },
+          "event": {
+            "type": "string",
+            "description": "Event kind.",
+            "examples": [
+              "state_change"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "description": "Who or what caused it.",
+            "examples": [
+              "Loren West"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "examples": [
+              "temp changed from 59.4 to 59.9"
+            ]
+          },
+          "card_title": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "parameters": {
+      "filter": {
+        "name": "filter",
+        "in": "query",
+        "required": false,
+        "description": "AIP-160 filter expression over any dotted field of the RESTRICTED card shape this route returns. Supports NOT, AND/OR, parentheses and operators = != < <= > >= : (substring, stringifies the field first, so it also matches inside arrays such as config.tags). Comparison is loose: match booleans as 1 / 0, not true / false. Example: filter=config.zone=\"Pump Room\" AND component.category=\"monitor\".",
+        "schema": {
+          "type": "string"
+        },
+        "examples": {
+          "byCategory": {
+            "summary": "All monitor cards",
+            "value": "component.category=\"monitor\""
+          },
+          "unhealthy": {
+            "summary": "Monitors that are not healthy",
+            "value": "component.category=\"monitor\" AND state.out.health!=\"ok\""
+          },
+          "byTitleSubstring": {
+            "summary": "Title contains Cam",
+            "value": "config.title:\"Cam\""
+          },
+          "byTag": {
+            "summary": "Tagged LoRaWAN",
+            "value": "config.tags:\"LoRaWAN\""
+          },
+          "outOfService": {
+            "summary": "Cards taken out of service (booleans compare as 1/0)",
+            "value": "state.out.running=0"
+          }
+        }
+      },
+      "include": {
+        "name": "include",
+        "in": "query",
+        "required": false,
+        "description": "Comma-separated dotted paths to project (trim the response to just these). Paths that do not exist on a card are omitted rather than returned as null. Example: include=id,config.title.",
+        "schema": {
+          "type": "string"
+        },
+        "examples": {
+          "titles": {
+            "summary": "Ids and titles",
+            "value": "id,config.title"
+          },
+          "readings": {
+            "summary": "Just two readings",
+            "value": "id,state.out.temp,state.out.vpd"
+          },
+          "sections": {
+            "summary": "Whole sections",
+            "value": "id,component.id,component.category,config"
+          }
+        }
+      },
+      "from": {
+        "name": "from",
+        "in": "query",
+        "required": false,
+        "description": "ISO start time for the window. Ignored when `period` is given. Defaults to 24 hours ago when neither is given.",
+        "schema": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "examples": {
+          "start": {
+            "value": "2026-08-01T00:00:00Z"
+          }
+        }
+      },
+      "to": {
+        "name": "to",
+        "in": "query",
+        "required": false,
+        "description": "ISO end time for the window. Ignored when `period` is given. Defaults to now.",
+        "schema": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "examples": {
+          "end": {
+            "value": "2026-08-02T00:00:00Z"
+          }
+        }
+      },
+      "interval": {
+        "name": "interval",
+        "in": "query",
+        "required": false,
+        "description": "Sample interval, e.g. 15s, 5m, 1h, 1d. Omit for an adaptive step that targets ~100 points across the window (minimum 60s, rounded to whole minutes).",
+        "schema": {
+          "type": "string",
+          "pattern": "^\\d+(s|m|h|d)$",
+          "examples": [
+            "15m"
+          ]
+        }
+      },
+      "metrics": {
+        "name": "metrics",
+        "in": "query",
+        "required": false,
+        "description": "Comma-separated metric keys to return, as listed by GET /cards/{id}/history/metrics. Omit for all retained metrics. If none of the names match, the request is a 400 listing what is available.",
+        "schema": {
+          "type": "string",
+          "examples": [
+            "temp,humid"
+          ]
+        }
+      },
+      "period": {
+        "name": "period",
+        "in": "query",
+        "required": false,
+        "description": "Named relative window ending now, as an alternative to from/to. Takes precedence over from/to. An unlisted value is rejected with a 400.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "last_5m",
+            "last_15m",
+            "last_30m",
+            "last_1h",
+            "last_3h",
+            "last_6h",
+            "last_12h",
+            "last_24h",
+            "last_2d",
+            "last_7d",
+            "last_30d",
+            "last_90d",
+            "last_6mo",
+            "last_1y",
+            "last_2y",
+            "last_5y"
+          ],
+          "examples": [
+            "last_24h"
+          ]
+        }
+      },
+      "format": {
+        "name": "format",
+        "in": "query",
+        "required": false,
+        "description": "Response format. json (default) returns the standard envelope; csv returns text/csv with a timestamp column followed by one column per metric.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "json",
+            "csv"
+          ],
+          "default": "json"
+        }
+      },
+      "eventFormat": {
+        "name": "format",
+        "in": "query",
+        "required": false,
+        "description": "Response format. json (default) returns the standard envelope; csv returns text/csv (timestamp,level,event,source,message); text returns one plain-text line per entry.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "json",
+            "csv",
+            "text"
+          ],
+          "default": "json"
+        }
+      },
+      "level": {
+        "name": "level",
+        "in": "query",
+        "required": false,
+        "description": "Return only entries at exactly this level. This is an equality match, not a minimum — level=warn does not include errors. Omit for all levels.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "info",
+            "warn",
+            "error"
+          ]
+        }
+      },
+      "limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Maximum number of event-log entries to fetch from the store. Defaults to 1000. The most recent entries are taken first, then returned oldest-first.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1000
+        }
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "tags": [
+          "Service"
+        ],
+        "summary": "Liveness + version.",
+        "description": "Returns the standard envelope and nothing else. The `envos_version` field is the version of the controller software running on this server. Open to unauthenticated callers so a load balancer can use it.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                },
+                "examples": {
+                  "response": {
+                    "value": {
+                      "status": "ok",
+                      "envos_version": "2026.8.7",
+                      "legal": "Copyright (c) 2026 Microclimates, Inc."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cards": {
+      "get": {
+        "operationId": "listCards",
+        "tags": [
+          "Cards"
+        ],
+        "summary": "List all cards (restricted field set).",
+        "description": "The inventory of this site — every node of the graph, minus the controller card itself.\n\nEach entry carries only `id`, `component.{id,category,mfr,model}`, `config.{title,subTitle,zone,tags}` and `state.out.{running,health}`. This is the only route that accepts `filter`, and the filter is evaluated against that restricted shape — to select on a deeper field, list first and then fetch candidates with GET /cards/{id}.\n\nStart here: `component.category` tells you whether a card is hardware (`device`), a measured part of the environment (`monitor`), an effect you can exert (`control`), or a decision maker (`automation`).",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "description": "AIP-160 filter expression over any dotted field of the RESTRICTED card shape this route returns. Supports NOT, AND/OR, parentheses and operators = != < <= > >= : (substring, stringifies the field first, so it also matches inside arrays such as config.tags). Comparison is loose: match booleans as 1 / 0, not true / false. Example: filter=config.zone=\"Pump Room\" AND component.category=\"monitor\".",
+            "schema": {
+              "type": "string"
+            },
+            "examples": {
+              "byCategory": {
+                "summary": "All monitor cards",
+                "value": "component.category=\"monitor\""
+              },
+              "unhealthy": {
+                "summary": "Monitors that are not healthy",
+                "value": "component.category=\"monitor\" AND state.out.health!=\"ok\""
+              },
+              "byTitleSubstring": {
+                "summary": "Title contains Cam",
+                "value": "config.title:\"Cam\""
+              },
+              "byTag": {
+                "summary": "Tagged LoRaWAN",
+                "value": "config.tags:\"LoRaWAN\""
+              },
+              "outOfService": {
+                "summary": "Cards taken out of service (booleans compare as 1/0)",
+                "value": "state.out.running=0"
+              }
+            }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated dotted paths to project (trim the response to just these). Paths that do not exist on a card are omitted rather than returned as null. Example: include=id,config.title.",
+            "schema": {
+              "type": "string"
+            },
+            "examples": {
+              "titles": {
+                "summary": "Ids and titles",
+                "value": "id,config.title"
+              },
+              "readings": {
+                "summary": "Just two readings",
+                "value": "id,state.out.temp,state.out.vpd"
+              },
+              "sections": {
+                "summary": "Whole sections",
+                "value": "id,component.id,component.category,config"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cards.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ],
+                      "examples": [
+                        "ok"
+                      ]
+                    },
+                    "envos_version": {
+                      "type": "string",
+                      "examples": [
+                        "2026.8.7"
+                      ]
+                    },
+                    "legal": {
+                      "type": "string"
+                    },
+                    "cards": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CardSummary"
+                      }
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "envos_version",
+                    "legal"
+                  ]
+                },
+                "examples": {
+                  "response": {
+                    "value": {
+                      "status": "ok",
+                      "envos_version": "2026.8.7",
+                      "legal": "Copyright (c) 2026 Microclimates, Inc.",
+                      "cards": [
+                        {
+                          "id": "33002660.88319a",
+                          "component": {
+                            "id": "mcc-multi-climate",
+                            "category": "monitor",
+                            "mfr": "Microclimates",
+                            "model": "Multi-Climate"
+                          },
+                          "config": {
+                            "title": "Pump Room",
+                            "subTitle": "",
+                            "zone": "Pump Room",
+                            "tags": [
+                              "Climate Sensors",
+                              "Temperature",
+                              "Humidity"
+                            ]
+                          },
+                          "state": {
+                            "out": {
+                              "running": true,
+                              "health": "ok"
+                            }
+                          }
+                        },
+                        {
+                          "id": "e69cc8ee.f41488",
+                          "component": {
+                            "id": "mcd-scap-weather",
+                            "category": "device",
+                            "mfr": "SenseCAP",
+                            "model": "S2120"
+                          },
+                          "config": {
+                            "title": "Weather Station",
+                            "subTitle": "",
+                            "zone": "Dock",
+                            "tags": [
+                              "Sensor",
+                              "Wireless",
+                              "Weather Station"
+                            ]
+                          },
+                          "state": {
+                            "out": {
+                              "running": true,
+                              "health": "ok"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown query parameter or invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cards/{id}": {
+      "get": {
+        "operationId": "getCard",
+        "tags": [
+          "Cards"
+        ],
+        "summary": "Get one card (or comma-separated ids).",
+        "description": "The complete card: `id`, the full `component` class definition, all of `config` (including its outbound `wires`), and both halves of `state`.\n\n`state.out` is the front of the card — what it is actually doing. `config` is the back — how it is set up. Field-level meaning, types, units and ranges for everything here are in GET /schemas/{id}.\n\nPass several ids separated by commas to fetch them in one round trip; the response is always a `cards` array, in the order requested. Any id that does not exist fails the whole request with a 404. Unlike GET /cards, this route will return the controller card if you ask for it by id.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Card instance id, or a comma-separated list where noted.",
+            "schema": {
+              "type": "string"
+            },
+            "examples": {
+              "single": {
+                "summary": "One card",
+                "value": "33002660.88319a"
+              },
+              "multiple": {
+                "summary": "Several cards (GET /cards/{id} and GET /schemas/{id} only)",
+                "value": "33002660.88319a,bdb1f68d.7cefb8"
+              }
+            }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated dotted paths to project (trim the response to just these). Paths that do not exist on a card are omitted rather than returned as null. Example: include=id,config.title.",
+            "schema": {
+              "type": "string"
+            },
+            "examples": {
+              "titles": {
+                "summary": "Ids and titles",
+                "value": "id,config.title"
+              },
+              "readings": {
+                "summary": "Just two readings",
+                "value": "id,state.out.temp,state.out.vpd"
+              },
+              "sections": {
+                "summary": "Whole sections",
+                "value": "id,component.id,component.category,config"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Card(s).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ],
+                      "examples": [
+                        "ok"
+                      ]
+                    },
+                    "envos_version": {
+                      "type": "string",
+                      "examples": [
+                        "2026.8.7"
+                      ]
+                    },
+                    "legal": {
+                      "type": "string"
+                    },
+                    "cards": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Card"
+                      }
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "envos_version",
+                    "legal"
+                  ]
+                },
+                "examples": {
+                  "response": {
+                    "value": {
+                      "status": "ok",
+                      "envos_version": "2026.8.7",
+                      "legal": "Copyright (c) 2026 Microclimates, Inc.",
+                      "cards": [
+                        {
+                          "id": "33002660.88319a",
+                          "component": {
+                            "id": "mcc-multi-climate",
+                            "category": "monitor",
+                            "activeVersion": "2026.8.7",
+                            "outputs": [
+                              {
+                                "key": "temp",
+                                "label": "Temperature",
+                                "dataType": "num",
+                                "unit": "°F"
+                              },
+                              {
+                                "key": "vpd",
+                                "label": "VPD",
+                                "dataType": "num",
+                                "unit": "kPa"
+                              }
+                            ]
+                          },
+                          "config": {
+                            "title": "Pump Room",
+                            "zone": "Pump Room",
+                            "tags": [
+                              "Climate Sensors",
+                              "Temperature",
+                              "Humidity"
+                            ],
+                            "notes": "",
+                            "tempUnits": "F",
+                            "wires": []
+                          },
+                          "state": {
+                            "in": {
+                              "running": true,
+                              "alert": null,
+                              "warning": null
+                            },
+                            "out": {
+                              "running": true,
+                              "health": "ok",
+                              "alerts": [],
+                              "warnings": [],
+                              "temp": 59.9,
+                              "humid": 73,
+                              "vpd": 0.25,
+                              "hd": 2.6,
+                              "barInHg": 29.92
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown query parameter or invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Card not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cards/{id}/config": {
+      "put": {
+        "operationId": "updateCardConfig",
+        "tags": [
+          "Writes"
+        ],
+        "summary": "Update card config (partial merge).",
+        "description": "Writes the BACK of the card — how it is set up. Send only the keys you are changing; EnvOS merges them into the existing config rather than replacing it, so there is no read-modify-write cycle and no risk of clobbering a field you never touched.\n\nThe body is bare: no wrapping `config` object, because the path already says which section you are writing. Valid keys for a given card, with their types and ranges, are in GET /schemas/{id} under `properties.config`.\n\nThe change is **queued** onto the card's input queue. A 200 means accepted, not applied — read the card back to confirm. Requires `admin` or `config` authority.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Card instance id, or a comma-separated list where noted.",
+            "schema": {
+              "type": "string"
+            },
+            "examples": {
+              "single": {
+                "summary": "One card",
+                "value": "33002660.88319a"
+              },
+              "multiple": {
+                "summary": "Several cards (GET /cards/{id} and GET /schemas/{id} only)",
+                "value": "33002660.88319a,bdb1f68d.7cefb8"
+              }
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Bare config payload — ONLY the keys being changed, merged into the card (not a full replacement, and NOT wrapped in a \"config\" object; the path already scopes it). Valid keys, types and ranges for a given card are in GET /schemas/{id}, which also carries the x-write hint naming this route.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "examples": {
+                "note": {
+                  "summary": "Leave a service note",
+                  "value": {
+                    "notes": "Serviced 2026-08-26 — replaced humidity sensor"
+                  }
+                },
+                "rename": {
+                  "summary": "Retitle and re-zone a card",
+                  "value": {
+                    "title": "Pump Room Climate",
+                    "zone": "Pump Room"
+                  }
+                },
+                "retag": {
+                  "summary": "Replace the tag list",
+                  "value": {
+                    "tags": [
+                      "Climate Sensors",
+                      "Temperature",
+                      "Humidity"
+                    ]
+                  }
+                },
+                "settings": {
+                  "summary": "Change a class-specific setting",
+                  "value": {
+                    "tempUnits": "C",
+                    "pollSecs": 300
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Queued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                },
+                "examples": {
+                  "response": {
+                    "value": {
+                      "status": "ok",
+                      "envos_version": "2026.8.7",
+                      "legal": "Copyright (c) 2026 Microclimates, Inc."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Card not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cards/{id}/input": {
+      "put": {
+        "operationId": "updateCardInput",
+        "tags": [
+          "Writes"
+        ],
+        "summary": "Update card inputs / state.in (partial merge). Set running:false to take out of service.",
+        "description": "Writes the command surface — `state.in`. This is the same path an operator takes when they change something on the front of a card in the web app.\n\nA write here is a **request, not a result**. The card is notified, applies its own logic — clamping, staging across wired devices, interlocks, hysteresis — and then publishes whatever it decided into `state.out`. Only the card writes its own `state.out`, and there is no route that does. Read `state.out` back to learn what actually happened.\n\nSend only the keys you are changing; the body is bare and merged. Valid keys are in GET /schemas/{id} under `properties.state.properties.in`.\n\n`running: false` takes the card out of service: it stops acting on inputs and will not start tasks. `queueTask` / `stopTask` start and cancel tasks by display name. Queued; requires `admin`, `config` or `control` authority.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Card instance id, or a comma-separated list where noted.",
+            "schema": {
+              "type": "string"
+            },
+            "examples": {
+              "single": {
+                "summary": "One card",
+                "value": "33002660.88319a"
+              },
+              "multiple": {
+                "summary": "Several cards (GET /cards/{id} and GET /schemas/{id} only)",
+                "value": "33002660.88319a,bdb1f68d.7cefb8"
+              }
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Bare input payload — ONLY the keys being changed, merged into the card (not a full replacement, and NOT wrapped in a \"input\" object; the path already scopes it). Valid keys, types and ranges for a given card are in GET /schemas/{id}, which also carries the x-write hint naming this route.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "examples": {
+                "outOfService": {
+                  "summary": "Take the card out of service",
+                  "value": {
+                    "running": false
+                  }
+                },
+                "control": {
+                  "summary": "Drive a control card to 40% of capacity",
+                  "value": {
+                    "value": 40
+                  }
+                },
+                "pollNow": {
+                  "summary": "Ask a device to sample immediately",
+                  "value": {
+                    "pollNow-k1": true
+                  }
+                },
+                "queueTask": {
+                  "summary": "Start a task by name, using its defaults",
+                  "value": {
+                    "queueTask": "Irrigate Plants"
+                  }
+                },
+                "stopTask": {
+                  "summary": "Cancel a running task by name",
+                  "value": {
+                    "stopTask": "Irrigate Plants"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Queued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                },
+                "examples": {
+                  "response": {
+                    "value": {
+                      "status": "ok",
+                      "envos_version": "2026.8.7",
+                      "legal": "Copyright (c) 2026 Microclimates, Inc."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Card not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cards/{id}/run": {
+      "post": {
+        "operationId": "runCardTask",
+        "tags": [
+          "Writes"
+        ],
+        "summary": "Queue a run action (payload = the task). Executes if the card is in service.",
+        "description": "Starts a named, multi-step operation on a card — fill a tank, irrigate a zone, pause.\n\nThe body IS the task. `key` must match a `key` in that card's `component.tasks` (fetch the card, or read `properties.component` in GET /schemas/{id}, to see what it publishes). `inputs` carries the task's parameters; omit a parameter and the task's own default applies. Pass an array of task objects to queue several at once.\n\nTasks declare mutexes, so a card serializes work that must not overlap — a queued task waits rather than colliding. Progress appears in `state.out.tasks`, and the active one in `state.out.currentTask`.\n\nA card that is out of service accepts the request and logs it, but does not start the task. Cancel with `PUT /cards/{id}/input {\"stopTask\": \"<name>\"}`.\n\nFor a task run with its stock defaults, `PUT /cards/{id}/input {\"queueTask\": \"<name>\"}` is the shorter path.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Card instance id, or a comma-separated list where noted.",
+            "schema": {
+              "type": "string"
+            },
+            "examples": {
+              "single": {
+                "summary": "One card",
+                "value": "33002660.88319a"
+              },
+              "multiple": {
+                "summary": "Several cards (GET /cards/{id} and GET /schemas/{id} only)",
+                "value": "33002660.88319a,bdb1f68d.7cefb8"
+              }
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Bare run payload — ONLY the keys being changed, merged into the card (not a full replacement, and NOT wrapped in a \"run\" object; the path already scopes it). Valid keys, types and ranges for a given card are in GET /schemas/{id}, which also carries the x-write hint naming this route.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/TaskRun"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/TaskRun"
+                    }
+                  }
+                ]
+              },
+              "examples": {
+                "irrigate": {
+                  "summary": "Run a task with explicit parameters",
+                  "value": {
+                    "key": "irrigate",
+                    "name": "Irrigate Plants",
+                    "inputs": {
+                      "mins": 20,
+                      "pct": 10
+                    }
+                  }
+                },
+                "defaults": {
+                  "summary": "Run a task with its declared defaults",
+                  "value": {
+                    "key": "fill",
+                    "name": "Fill Tank"
+                  }
+                },
+                "pause": {
+                  "summary": "The built-in pause task, available on every card",
+                  "value": {
+                    "key": "pause",
+                    "name": "Pause for a Period",
+                    "inputs": {
+                      "mins": 0,
+                      "secs": 30
+                    }
+                  }
+                },
+                "queue": {
+                  "summary": "Queue several tasks in one call",
+                  "value": [
+                    {
+                      "key": "fill",
+                      "name": "Fill Tank",
+                      "inputs": {
+                        "pct": 80,
+                        "mins": 30
+                      }
+                    },
+                    {
+                      "key": "irrigate",
+                      "name": "Irrigate Plants",
+                      "inputs": {
+                        "mins": 20,
+                        "pct": 10
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Queued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                },
+                "examples": {
+                  "response": {
+                    "value": {
+                      "status": "ok",
+                      "envos_version": "2026.8.7",
+                      "legal": "Copyright (c) 2026 Microclimates, Inc."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Card not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/schemas": {
+      "get": {
+        "operationId": "listSchemas",
+        "tags": [
+          "Data Model"
+        ],
+        "summary": "JSON Schemas for all card instances (data models).",
+        "description": "The nouns: a JSON Schema for every card on this server, keyed by card id (the controller card is excluded).\n\nThese are generated from the **live instances**, not from the classes, so what you get back is the shape of the cards that are actually running — a climate monitor bound to three sensors has more keys than one bound to a single sensor. Each schema carries `x-class` (the component id), `x-category`, an `x-write` hint on every writable section, and `readOnly` on `state.out`.\n\nThe same set is inlined into this document under `components/schemas`, one component per card. Takes no query parameters.",
+        "responses": {
+          "200": {
+            "description": "Schemas keyed by card id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ],
+                      "examples": [
+                        "ok"
+                      ]
+                    },
+                    "envos_version": {
+                      "type": "string",
+                      "examples": [
+                        "2026.8.7"
+                      ]
+                    },
+                    "legal": {
+                      "type": "string"
+                    },
+                    "schemas": {
+                      "type": "object",
+                      "description": "Map of card id to that card's JSON Schema.",
+                      "additionalProperties": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "envos_version",
+                    "legal"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown query parameter or invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/schemas/{id}": {
+      "get": {
+        "operationId": "getSchema",
+        "tags": [
+          "Data Model"
+        ],
+        "summary": "JSON Schema for one card (or comma-separated ids). Carries x-write hints and readOnly on state.out.",
+        "description": "The field-level meaning of one card: every key in `config`, `state.in` and `state.out`, with type, description, unit, precision and range, plus the card's class definition under `properties.component` (including the tasks it publishes).\n\nRead this before writing anything. `properties.config[\"x-write\"]` and `properties.state.properties.in[\"x-write\"]` name the exact method and path that writes each section; `properties.state.properties.out` is marked `readOnly`.\n\n**Shape note:** with a single id, `schemas` is one schema object. With a comma-separated list it is an array, in the order requested. Takes no query parameters.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Card instance id, or a comma-separated list where noted.",
+            "schema": {
+              "type": "string"
+            },
+            "examples": {
+              "single": {
+                "summary": "One card",
+                "value": "33002660.88319a"
+              },
+              "multiple": {
+                "summary": "Several cards (GET /cards/{id} and GET /schemas/{id} only)",
+                "value": "33002660.88319a,bdb1f68d.7cefb8"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Schema(s).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ],
+                      "examples": [
+                        "ok"
+                      ]
+                    },
+                    "envos_version": {
+                      "type": "string",
+                      "examples": [
+                        "2026.8.7"
+                      ]
+                    },
+                    "legal": {
+                      "type": "string"
+                    },
+                    "schemas": {
+                      "description": "One JSON Schema object for a single id; an array of them for a comma-separated list.",
+                      "oneOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "envos_version",
+                    "legal"
+                  ]
+                },
+                "examples": {
+                  "response": {
+                    "value": {
+                      "status": "ok",
+                      "envos_version": "2026.8.7",
+                      "legal": "Copyright (c) 2026 Microclimates, Inc.",
+                      "schemas": {
+                        "title": "Pump Room",
+                        "description": "Instance of mcc-multi-climate",
+                        "x-class": "mcc-multi-climate",
+                        "x-category": "monitor",
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "const": "33002660.88319a"
+                          },
+                          "config": {
+                            "type": "object",
+                            "x-write": {
+                              "method": "PUT",
+                              "path": "/cards/{id}/config",
+                              "body": "partial"
+                            },
+                            "properties": {
+                              "title": {
+                                "type": "string",
+                                "description": "Display title for the card"
+                              },
+                              "zone": {
+                                "type": "string",
+                                "description": "Physical zone or location"
+                              }
+                            }
+                          },
+                          "state": {
+                            "type": "object",
+                            "properties": {
+                              "in": {
+                                "type": "object",
+                                "x-write": {
+                                  "method": "PUT",
+                                  "path": "/cards/{id}/input",
+                                  "body": "partial"
+                                },
+                                "properties": {
+                                  "running": {
+                                    "type": "boolean",
+                                    "description": "In-service state. Set false to take the card out of service."
+                                  }
+                                }
+                              },
+                              "out": {
+                                "type": "object",
+                                "readOnly": true,
+                                "description": "Readback only — not writable. Write state via state.in.",
+                                "properties": {
+                                  "temp": {
+                                    "type": "number",
+                                    "description": "Temperature",
+                                    "x-unit": "°F"
+                                  },
+                                  "vpd": {
+                                    "type": "number",
+                                    "description": "VPD",
+                                    "x-unit": "kPa"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown query parameter or invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Card not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cards/{id}/history/metrics": {
+      "get": {
+        "operationId": "listCardMetrics",
+        "tags": [
+          "History"
+        ],
+        "summary": "List metrics kept in history for a card.",
+        "description": "The catalogue of retained time series for one card. Call this first — the `name` values are exactly what `?metrics=` takes on /history and /history/summary.\n\nOnly `num` and `bool` outputs are retained; string fields are not. `metric` is the underlying time-series name, `label` is the human-readable name shown in the web app, and `unit` appears when the field declares one. Takes no query parameters.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Card instance id, or a comma-separated list where noted.",
+            "schema": {
+              "type": "string"
+            },
+            "examples": {
+              "single": {
+                "summary": "One card",
+                "value": "33002660.88319a"
+              },
+              "multiple": {
+                "summary": "Several cards (GET /cards/{id} and GET /schemas/{id} only)",
+                "value": "33002660.88319a,bdb1f68d.7cefb8"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Metrics.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ],
+                      "examples": [
+                        "ok"
+                      ]
+                    },
+                    "envos_version": {
+                      "type": "string",
+                      "examples": [
+                        "2026.8.7"
+                      ]
+                    },
+                    "legal": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "metrics": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Metric"
+                      }
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "envos_version",
+                    "legal"
+                  ]
+                },
+                "examples": {
+                  "response": {
+                    "value": {
+                      "status": "ok",
+                      "envos_version": "2026.8.7",
+                      "legal": "Copyright (c) 2026 Microclimates, Inc.",
+                      "id": "33002660.88319a",
+                      "metrics": [
+                        {
+                          "name": "temp",
+                          "metric": "card_temp_num",
+                          "label": "Temperature",
+                          "dataType": "num"
+                        },
+                        {
+                          "name": "humid",
+                          "metric": "card_humid_num",
+                          "label": "Humidity",
+                          "dataType": "num"
+                        },
+                        {
+                          "name": "vpd",
+                          "metric": "card_vpd_num",
+                          "label": "VPD",
+                          "dataType": "num"
+                        },
+                        {
+                          "name": "running",
+                          "metric": "card_running_bool",
+                          "label": "In Service",
+                          "dataType": "bool"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown query parameter or invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Card not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cards/{id}/history": {
+      "get": {
+        "operationId": "getCardHistory",
+        "tags": [
+          "History"
+        ],
+        "summary": "Time-series history.",
+        "description": "Sampled history for one card, as a table: one row per timestamp, one column per metric.\n\n**Window** — either `period` (a named window ending now) or an ISO `from`/`to` pair. `period` wins if both are given. Neither defaults to the last 24 hours.\n\n**Resolution** — `interval` takes `15s`, `5m`, `1h`, `1d`. Omit it and EnvOS picks a step targeting ~100 points across the window, floored at one minute.\n\n**Metrics** — `metrics` takes keys from GET /cards/{id}/history/metrics. Omit for everything the card retains. If none of the names match, you get a 400 listing what is available.\n\nA metric whose store is unreachable comes back as an absent column rather than an error, so a partial answer is still a 200. `format=csv` returns text/csv with an ISO `timestamp` column followed by one column per metric.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Card instance id, or a comma-separated list where noted.",
+            "schema": {
+              "type": "string"
+            },
+            "examples": {
+              "single": {
+                "summary": "One card",
+                "value": "33002660.88319a"
+              },
+              "multiple": {
+                "summary": "Several cards (GET /cards/{id} and GET /schemas/{id} only)",
+                "value": "33002660.88319a,bdb1f68d.7cefb8"
+              }
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "ISO start time for the window. Ignored when `period` is given. Defaults to 24 hours ago when neither is given.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "examples": {
+              "start": {
+                "value": "2026-08-01T00:00:00Z"
+              }
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "ISO end time for the window. Ignored when `period` is given. Defaults to now.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "examples": {
+              "end": {
+                "value": "2026-08-02T00:00:00Z"
+              }
+            }
+          },
+          {
+            "name": "interval",
+            "in": "query",
+            "required": false,
+            "description": "Sample interval, e.g. 15s, 5m, 1h, 1d. Omit for an adaptive step that targets ~100 points across the window (minimum 60s, rounded to whole minutes).",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d+(s|m|h|d)$",
+              "examples": [
+                "15m"
+              ]
+            }
+          },
+          {
+            "name": "metrics",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated metric keys to return, as listed by GET /cards/{id}/history/metrics. Omit for all retained metrics. If none of the names match, the request is a 400 listing what is available.",
+            "schema": {
+              "type": "string",
+              "examples": [
+                "temp,humid"
+              ]
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "description": "Named relative window ending now, as an alternative to from/to. Takes precedence over from/to. An unlisted value is rejected with a 400.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "last_5m",
+                "last_15m",
+                "last_30m",
+                "last_1h",
+                "last_3h",
+                "last_6h",
+                "last_12h",
+                "last_24h",
+                "last_2d",
+                "last_7d",
+                "last_30d",
+                "last_90d",
+                "last_6mo",
+                "last_1y",
+                "last_2y",
+                "last_5y"
+              ],
+              "examples": [
+                "last_24h"
+              ]
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "description": "Response format. json (default) returns the standard envelope; csv returns text/csv with a timestamp column followed by one column per metric.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "default": "json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Series.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ],
+                      "examples": [
+                        "ok"
+                      ]
+                    },
+                    "envos_version": {
+                      "type": "string",
+                      "examples": [
+                        "2026.8.7"
+                      ]
+                    },
+                    "legal": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "from": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Resolved window start."
+                    },
+                    "to": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Resolved window end."
+                    },
+                    "interval": {
+                      "type": "string",
+                      "description": "Resolved step, in seconds.",
+                      "examples": [
+                        "900s"
+                      ]
+                    },
+                    "points": {
+                      "type": "integer",
+                      "description": "Number of rows returned."
+                    },
+                    "metrics": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Metric keys, in column order."
+                    },
+                    "data": {
+                      "type": "array",
+                      "description": "One row per sample. `t` is the ISO timestamp; remaining keys are the metrics.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "t": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "additionalProperties": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "envos_version",
+                    "legal"
+                  ]
+                },
+                "examples": {
+                  "response": {
+                    "value": {
+                      "status": "ok",
+                      "envos_version": "2026.8.7",
+                      "legal": "Copyright (c) 2026 Microclimates, Inc.",
+                      "id": "33002660.88319a",
+                      "from": "2026-08-28T13:03:37.000Z",
+                      "to": "2026-08-28T14:03:37.000Z",
+                      "interval": "900s",
+                      "points": 3,
+                      "metrics": [
+                        "temp",
+                        "humid"
+                      ],
+                      "data": [
+                        {
+                          "t": "2026-08-28T13:03:37.000Z",
+                          "temp": 59.9,
+                          "humid": 73
+                        },
+                        {
+                          "t": "2026-08-28T13:18:37.000Z",
+                          "temp": 60.1,
+                          "humid": 72
+                        },
+                        {
+                          "t": "2026-08-28T13:33:37.000Z",
+                          "temp": 60.4,
+                          "humid": 72
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                },
+                "examples": {
+                  "response": {
+                    "value": "timestamp,temp,humid\n2026-08-28T13:03:37.000Z,59.9,73\n2026-08-28T13:18:37.000Z,60.1,72\n"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown query parameter or invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Card not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cards/{id}/eventlog": {
+      "get": {
+        "operationId": "getCardEventLog",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Event log entries.",
+        "description": "What happened to this card and who did it — state changes, alerts and warnings, task activity — returned oldest-first.\n\n**Window** — same rules as history: `period`, or an ISO `from`/`to` pair, defaulting to the last 24 hours.\n\n**level** is an equality match, not a minimum: `level=warn` returns warnings only, not errors. **limit** caps how many of the most recent entries are fetched before filtering (default 1000).\n\n`format=csv` returns `timestamp,level,event,source,message`; `format=text` returns one line per entry. A 502 means the log store did not answer — the card is fine, its archive is temporarily unreachable.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Card instance id, or a comma-separated list where noted.",
+            "schema": {
+              "type": "string"
+            },
+            "examples": {
+              "single": {
+                "summary": "One card",
+                "value": "33002660.88319a"
+              },
+              "multiple": {
+                "summary": "Several cards (GET /cards/{id} and GET /schemas/{id} only)",
+                "value": "33002660.88319a,bdb1f68d.7cefb8"
+              }
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "ISO start time for the window. Ignored when `period` is given. Defaults to 24 hours ago when neither is given.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "examples": {
+              "start": {
+                "value": "2026-08-01T00:00:00Z"
+              }
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "ISO end time for the window. Ignored when `period` is given. Defaults to now.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "examples": {
+              "end": {
+                "value": "2026-08-02T00:00:00Z"
+              }
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "description": "Return only entries at exactly this level. This is an equality match, not a minimum — level=warn does not include errors. Omit for all levels.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "info",
+                "warn",
+                "error"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Maximum number of event-log entries to fetch from the store. Defaults to 1000. The most recent entries are taken first, then returned oldest-first.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1000
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "description": "Named relative window ending now, as an alternative to from/to. Takes precedence over from/to. An unlisted value is rejected with a 400.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "last_5m",
+                "last_15m",
+                "last_30m",
+                "last_1h",
+                "last_3h",
+                "last_6h",
+                "last_12h",
+                "last_24h",
+                "last_2d",
+                "last_7d",
+                "last_30d",
+                "last_90d",
+                "last_6mo",
+                "last_1y",
+                "last_2y",
+                "last_5y"
+              ],
+              "examples": [
+                "last_24h"
+              ]
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "description": "Response format. json (default) returns the standard envelope; csv returns text/csv (timestamp,level,event,source,message); text returns one plain-text line per entry.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv",
+                "text"
+              ],
+              "default": "json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Entries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ],
+                      "examples": [
+                        "ok"
+                      ]
+                    },
+                    "envos_version": {
+                      "type": "string",
+                      "examples": [
+                        "2026.8.7"
+                      ]
+                    },
+                    "legal": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "from": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "to": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "description": "Number of entries returned after filtering."
+                    },
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EventLogEntry"
+                      }
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "envos_version",
+                    "legal"
+                  ]
+                },
+                "examples": {
+                  "response": {
+                    "value": {
+                      "status": "ok",
+                      "envos_version": "2026.8.7",
+                      "legal": "Copyright (c) 2026 Microclimates, Inc.",
+                      "id": "bd412f2d.a9cb1",
+                      "from": "2026-08-27T14:00:42.000Z",
+                      "to": "2026-08-28T14:00:42.000Z",
+                      "count": 2,
+                      "entries": [
+                        {
+                          "timestamp": "2026-08-28T10:33:11.867Z",
+                          "level": "info",
+                          "event": "state_change",
+                          "source": "Loren West",
+                          "message": "pollNow-k2 changed from false to true",
+                          "card_title": "Cameras"
+                        },
+                        {
+                          "timestamp": "2026-08-28T10:33:21.566Z",
+                          "level": "info",
+                          "event": "state_change",
+                          "source": "Cameras",
+                          "message": "conStat-k2 changed from 20 to 0",
+                          "card_title": "Cameras"
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                },
+                "examples": {
+                  "response": {
+                    "value": "2026-08-28T10:33:11.867Z [info] [state_change] [Loren West] pollNow-k2 changed from false to true"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown query parameter or invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Card not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The event-log store did not answer. The card is fine; its archive is temporarily unreachable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wires": {
+      "get": {
+        "operationId": "listWires",
+        "tags": [
+          "Graph"
+        ],
+        "summary": "Full directed wire graph across all cards.",
+        "description": "Every edge of the site graph in one call.\n\nEach card owns its outbound wires in `config.wires`; this route walks all of them, resolves both endpoints to a title and category, and returns the flattened directed graph — so you can trace cause and effect across the site without reading every card. Wires on the controller card are excluded.\n\n`from` and `to` filter by **card id**, not by time: `from` selects wires leaving a card, `to` selects wires arriving at one, and `card` selects both directions at once. Combining `from` and `to` selects wires between those two cards.\n\nReading the graph: a healthy site runs device → monitor → automation → control → device, so the `category` on each endpoint tells you which layer a wire crosses.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Card id. Return only wires leaving this card.",
+            "schema": {
+              "type": "string",
+              "examples": [
+                "e69cc8ee.f41488"
+              ]
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "Card id. Return only wires arriving at this card.",
+            "schema": {
+              "type": "string",
+              "examples": [
+                "bdb1f68d.7cefb8"
+              ]
+            }
+          },
+          {
+            "name": "card",
+            "in": "query",
+            "required": false,
+            "description": "Card id. Return wires touching this card in either direction.",
+            "schema": {
+              "type": "string",
+              "examples": [
+                "33002660.88319a"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Wires.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ],
+                      "examples": [
+                        "ok"
+                      ]
+                    },
+                    "envos_version": {
+                      "type": "string",
+                      "examples": [
+                        "2026.8.7"
+                      ]
+                    },
+                    "legal": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "description": "Number of wires returned after filtering."
+                    },
+                    "wires": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Wire"
+                      }
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "envos_version",
+                    "legal"
+                  ]
+                },
+                "examples": {
+                  "response": {
+                    "value": {
+                      "status": "ok",
+                      "envos_version": "2026.8.7",
+                      "legal": "Copyright (c) 2026 Microclimates, Inc.",
+                      "count": 2,
+                      "wires": [
+                        {
+                          "id": "8e2c1f10.4a91c",
+                          "from": {
+                            "id": "e69cc8ee.f41488",
+                            "title": "Weather Station",
+                            "category": "device"
+                          },
+                          "out": "tempC-d1",
+                          "outType": "",
+                          "to": {
+                            "id": "bdb1f68d.7cefb8",
+                            "title": "Outdoor Weather",
+                            "category": "monitor"
+                          },
+                          "in": "temp-ws01",
+                          "inType": "",
+                          "op": "",
+                          "value": null,
+                          "mgr": "to",
+                          "delaySecs": 0
+                        },
+                        {
+                          "id": "1c9f4d22.b7e08",
+                          "from": {
+                            "id": "1afcf533.b0226b",
+                            "title": "Shelly Pro EM-50",
+                            "category": "device"
+                          },
+                          "out": "health",
+                          "outType": "",
+                          "to": {
+                            "id": "1afcf533.b0226b",
+                            "title": "Shelly Pro EM-50",
+                            "category": "device"
+                          },
+                          "in": "relay-k1",
+                          "inType": "",
+                          "op": "==",
+                          "value": true,
+                          "mgr": "",
+                          "delaySecs": 0
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown query parameter or invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cards/{id}/history/summary": {
+      "get": {
+        "operationId": "getCardHistorySummary",
+        "tags": [
+          "History"
+        ],
+        "summary": "Timeseries-computed summary statistics for a card.",
+        "description": "The shape of a window without the rows. For each metric: `min`, `max`, `avg`, `current`, sample `count`, `delta` (current minus the first-quarter average) and a `trend` of `rising`, `falling` or `stable` — computed in the time-series store, so a year of data costs one call.\n\nAlso returns `narrative`: the same information written as plain English, ready to hand to a person or to a language model.\n\n**Window** — `period`, or an ISO `from`/`to` pair, defaulting to the last 24 hours. **Metrics** — keys from GET /cards/{id}/history/metrics; omit for all. There is no `interval` here and no CSV form.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Card instance id, or a comma-separated list where noted.",
+            "schema": {
+              "type": "string"
+            },
+            "examples": {
+              "single": {
+                "summary": "One card",
+                "value": "33002660.88319a"
+              },
+              "multiple": {
+                "summary": "Several cards (GET /cards/{id} and GET /schemas/{id} only)",
+                "value": "33002660.88319a,bdb1f68d.7cefb8"
+              }
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "ISO start time for the window. Ignored when `period` is given. Defaults to 24 hours ago when neither is given.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "examples": {
+              "start": {
+                "value": "2026-08-01T00:00:00Z"
+              }
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "ISO end time for the window. Ignored when `period` is given. Defaults to now.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "examples": {
+              "end": {
+                "value": "2026-08-02T00:00:00Z"
+              }
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "description": "Named relative window ending now, as an alternative to from/to. Takes precedence over from/to. An unlisted value is rejected with a 400.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "last_5m",
+                "last_15m",
+                "last_30m",
+                "last_1h",
+                "last_3h",
+                "last_6h",
+                "last_12h",
+                "last_24h",
+                "last_2d",
+                "last_7d",
+                "last_30d",
+                "last_90d",
+                "last_6mo",
+                "last_1y",
+                "last_2y",
+                "last_5y"
+              ],
+              "examples": [
+                "last_24h"
+              ]
+            }
+          },
+          {
+            "name": "metrics",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated metric keys to return, as listed by GET /cards/{id}/history/metrics. Omit for all retained metrics. If none of the names match, the request is a 400 listing what is available.",
+            "schema": {
+              "type": "string",
+              "examples": [
+                "temp,humid"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Summary.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ],
+                      "examples": [
+                        "ok"
+                      ]
+                    },
+                    "envos_version": {
+                      "type": "string",
+                      "examples": [
+                        "2026.8.7"
+                      ]
+                    },
+                    "legal": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "from": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "to": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "metrics": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Metric keys summarized."
+                    },
+                    "summaries": {
+                      "type": "object",
+                      "description": "Statistics keyed by metric.",
+                      "additionalProperties": {
+                        "$ref": "#/components/schemas/MetricSummary"
+                      }
+                    },
+                    "narrative": {
+                      "type": "string",
+                      "description": "Plain-English rendering of the summaries."
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "envos_version",
+                    "legal"
+                  ]
+                },
+                "examples": {
+                  "response": {
+                    "value": {
+                      "status": "ok",
+                      "envos_version": "2026.8.7",
+                      "legal": "Copyright (c) 2026 Microclimates, Inc.",
+                      "id": "33002660.88319a",
+                      "from": "2026-08-27T14:00:42.000Z",
+                      "to": "2026-08-28T14:00:42.000Z",
+                      "metrics": [
+                        "temp",
+                        "humid"
+                      ],
+                      "summaries": {
+                        "temp": {
+                          "label": "Temperature",
+                          "unit": "°F",
+                          "min": 58.2,
+                          "max": 62.4,
+                          "avg": 59.9,
+                          "current": 60.4,
+                          "count": 5760,
+                          "delta": 0.5,
+                          "trend": "rising"
+                        },
+                        "humid": {
+                          "label": "Humidity",
+                          "unit": "%",
+                          "min": 70,
+                          "max": 76,
+                          "avg": 73,
+                          "current": 72,
+                          "count": 5760,
+                          "delta": -1,
+                          "trend": "falling"
+                        }
+                      },
+                      "narrative": "Temperature: ranged from 58.2 °F to 62.4 °F, averaged 59.9 °F, currently 60.4 °F, trending up. Humidity: ranged from 70 % to 76 %, averaged 73 %, currently 72 %, trending down."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown query parameter or invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Card not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "x-envos-app-sync": {
+    "source": "mc-controller-io/cards/devices/mc-controller-device/lib/openapi.js",
+    "envosVersion": "unknown",
+    "syncedAt": "2026-09-13T18:46:36.716Z"
+  }
+}

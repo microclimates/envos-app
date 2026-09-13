@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/microclimates/envos-app/schema/envos.schema.json",
+  "title": "envos.json",
+  "description": "EnvOS sites an envos-app project talks to. Never put tokens here: tokens live in the environment or .env.",
+  "type": "object",
+  "required": ["sites"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "sites": {
+      "type": "object",
+      "description": "Sites by name. Names are lowercase letters, digits, - and _, starting with a letter.",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_-]{0,39}$" },
+      "additionalProperties": { "$ref": "#/$defs/site" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "site": {
+      "type": "object",
+      "required": ["url", "auth"],
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "Site URL, e.g. https://c1234-abcd.microclimates.com (the /api/v2 form is also accepted).",
+          "pattern": "^https?://"
+        },
+        "auth": {
+          "enum": ["view", "control", "config", "admin"],
+          "description": "The authority the site's API token was issued with. envos-app refuses writes above this level. view: read only. control: also inputs and tasks. config: also card config. admin: everything."
+        },
+        "tokenEnv": {
+          "type": "string",
+          "pattern": "^[A-Z_][A-Z0-9_]*$",
+          "description": "Environment variable holding the token. Default ENVOS_<SITE>_TOKEN."
+        },
+        "dryRun": {
+          "type": "boolean",
+          "description": "Log and audit writes without sending them."
+        },
+        "deviceWrites": {
+          "enum": ["allow", "warn", "deny"],
+          "description": "What happens when the app sends inputs or tasks straight to a device card. Default warn."
+        },
+        "description": {
+          "type": "string",
+          "description": "What this site is, for people and coding agents."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "envos-app",
+  "entryPoints": ["src/index.ts", "src/testing/index.ts", "src/portal/index.ts"],
+  "tsconfig": "tsconfig.build.json",
+  "out": "docs/api",
+  "readme": "README.md",
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "sort": ["kind", "instance-first", "alphabetical-ignoring-documents"]
+}
