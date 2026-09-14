@@ -15,10 +15,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          # Trusted publishing needs npm >= 11.5.1; Node 24 ships npm 11.
           node-version: 24
           cache: npm
           registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm >= 11.5.1 and `npm stage` needs a recent 11.x; the runner's
+      # cached Node 24 may bundle an older npm, so install the current 11.x explicitly.
+      - run: npm install -g npm@11 && npm stage --help >/dev/null
       - run: npm ci
       - name: Tag matches package version
         run: |
