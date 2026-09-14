@@ -36,4 +36,10 @@ Live tests only read.
 ## Releases
 
 Maintainers bump `version` in `package.json` and `src/version.ts`, move the changelog entries under
-the new version, and push a `vX.Y.Z` tag. GitHub Actions tests and publishes to npm with provenance.
+the new version, and push a `vX.Y.Z` tag. GitHub Actions tests the package and stages it on npm
+through trusted publishing (no npm token), with provenance. The version stays hidden until a
+maintainer approves it with 2FA:
+
+```sh
+npm stage approve <stage-id>   # the id is printed in the Release workflow log
+```
