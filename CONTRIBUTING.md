@@ -41,5 +41,7 @@ through trusted publishing (no npm token), with provenance. The version stays hi
 maintainer approves it with 2FA:
 
 ```sh
-npm stage approve <stage-id>   # the id is printed in the Release workflow log
+npm run release:approve   # logs in if needed, finds the staged version, confirms, opens the browser for 2FA
 ```
+
+The steps are also listed at the top of `scripts/approve-release.mjs`.
