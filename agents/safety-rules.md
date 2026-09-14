@@ -86,6 +86,6 @@ new EnvosClient({ sites, logger, audit: [loggerAuditSink(logger), jsonlAuditSink
 
 ## 9. Test every behavior
 
-Use `startMockEnvos()` from `envos-app/testing` with cards that have the same field names as the
+Use `startMockEnvos()` from `@microclimates/envos-app/testing` with cards that have the same field names as the
 real site. Assert on `mock.writes` for anything that writes, including the cases where it must
 **not** write.

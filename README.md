@@ -6,12 +6,12 @@ Read live sensor data, react to changes as they happen, run tasks and drive cont
 Node.js program. envos-app gives you a typed client, live card updates, triggers, safety rails for
 writes, a mock site for tests, and a project template that AI coding tools understand.
 
-[![npm](https://img.shields.io/npm/v/envos-app.svg)](https://www.npmjs.com/package/envos-app)
+[![npm](https://img.shields.io/npm/v/@microclimates/envos-app.svg)](https://www.npmjs.com/package/@microclimates/envos-app)
 [![CI](https://github.com/microclimates/envos-app/actions/workflows/ci.yml/badge.svg)](https://github.com/microclimates/envos-app/actions/workflows/ci.yml)
-[![license](https://img.shields.io/npm/l/envos-app.svg)](LICENSE)
+[![license](https://img.shields.io/npm/l/@microclimates/envos-app.svg)](LICENSE)
 
 ```ts
-import { defineApp, onThreshold } from "envos-app";
+import { defineApp, onThreshold } from "@microclimates/envos-app";
 
 export default defineApp({
   name: "frost-watch",
@@ -44,7 +44,7 @@ You need Node.js 22.18 or later, your site's URL (e.g. `https://c1234-abcd.micro
 and an API token for it.
 
 ```sh
-npx envos-app create my-app
+npx @microclimates/envos-app create my-app
 cd my-app
 npm install
 cp .env.example .env        # paste your token
@@ -58,13 +58,13 @@ only reads, so a `view` token is enough.
 ### Using envos-app in an existing project
 
 ```sh
-npm install envos-app
+npm install @microclimates/envos-app
 npx envos-app add-site main --url https://c1234-abcd.microclimates.com --auth view
 echo "ENVOS_MAIN_TOKEN=<token>" >> .env
 ```
 
 ```ts
-import { EnvosClient } from "envos-app";
+import { EnvosClient } from "@microclimates/envos-app";
 
 const client = await EnvosClient.fromConfig();
 const site = client.site("main");
@@ -106,7 +106,7 @@ Sites live in `envos.json`, which holds no secrets:
 
 ```json
 {
-  "$schema": "./node_modules/envos-app/schema/envos.schema.json",
+  "$schema": "./node_modules/@microclimates/envos-app/schema/envos.schema.json",
   "sites": {
     "north": { "url": "https://c1234-abcd.microclimates.com", "auth": "control", "description": "North greenhouse" },
     "lab":   { "url": "https://192.168.10.20:8443", "auth": "view", "dryRun": true }
@@ -193,7 +193,7 @@ const stop = site.onCardChange((card, prior, { changed }) => {
 
 ```ts
 // src/app.ts
-import { defineApp, onCardChange, onHealthChange, onThreshold } from "envos-app";
+import { defineApp, onCardChange, onHealthChange, onThreshold } from "@microclimates/envos-app";
 
 export default defineApp({
   name: "bay-watch",
@@ -220,7 +220,7 @@ export default defineApp({
 
 ```ts
 // src/main.ts
-import { runApp } from "envos-app";
+import { runApp } from "@microclimates/envos-app";
 import app from "./app.ts";
 await runApp(app);
 ```
@@ -260,12 +260,12 @@ Writes are never retried. See [agents/safety-rules.md](agents/safety-rules.md).
 
 ## Testing
 
-`envos-app/testing` runs a fake EnvOS site on localhost with the same REST API, errors, auth
+`@microclimates/envos-app/testing` runs a fake EnvOS site on localhost with the same REST API, errors, auth
 behavior and live stream, so apps can be tested without hardware or tokens.
 
 ```ts
-import { EnvosClient, runApp } from "envos-app";
-import { SAMPLE_IDS, sampleSite, startMockEnvos } from "envos-app/testing";
+import { EnvosClient, runApp } from "@microclimates/envos-app";
+import { SAMPLE_IDS, sampleSite, startMockEnvos } from "@microclimates/envos-app/testing";
 import app from "../src/app.ts";
 
 test("boosts the fogger when humidity drops", async () => {
@@ -299,7 +299,7 @@ Every project made by `envos-app create` includes:
 - **Skills** in `.claude/skills/`: inspect a site, add a trigger, add a site.
 - **`scripts/inspect-card.ts`**, which prints a card's real fields, units, tasks, metrics and
   wires, so agents look up names instead of guessing them.
-- Guides shipped in the package under `node_modules/envos-app/agents/`, always matching the
+- Guides shipped in the package under `node_modules/@microclimates/envos-app/agents/`, always matching the
   installed version: [concepts](agents/envos-concepts.md), [cookbook](agents/sdk-cookbook.md),
   [safety rules](agents/safety-rules.md), [troubleshooting](agents/troubleshooting.md).
 
@@ -311,7 +311,7 @@ zone."* The agent writes the trigger, the test, and tells you what it will write
 
 | Command | Does |
 |---|---|
-| `npx envos-app create [dir]` | New project from a template (`--url`, `--auth`, `--site`, `--template`, `--yes`) |
+| `npx @microclimates/envos-app create [dir]` | New project from a template (`--url`, `--auth`, `--site`, `--template`, `--yes`) |
 | `npx envos-app add-site <name> --url <url> --auth <level>` | Add or update a site in envos.json, .env.example and AGENTS.md |
 | `npx envos-app doctor [--site name]` | Check URL, token variable, reachability, token, live stream |
 | `npx envos-app cards [--site name] [--filter expr] [--json]` | List the cards on a site |
@@ -321,11 +321,11 @@ zone."* The agent writes the trigger, the test, and tells you what it will write
 ## Developer portal
 
 The [EnvOS developer portal](https://go.microclimates.com/developer) lets you explore a site's API
-interactively. envos-app covers the same operations one to one. `envos-app/portal` exports the
+interactively. envos-app covers the same operations one to one. `@microclimates/envos-app/portal` exports the
 operation list and generates envos-app code for any request made in the portal:
 
 ```ts
-import { envosAppSnippet } from "envos-app/portal";
+import { envosAppSnippet } from "@microclimates/envos-app/portal";
 
 envosAppSnippet({ method: "GET", path: "/cards/:id/history", params: { id }, query: { period: "last_24h" } });
 ```

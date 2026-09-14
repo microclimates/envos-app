@@ -40,7 +40,7 @@ constructor parameter properties) and import local files with their `.ts` extens
 
 ## How EnvOS works
 
-Read `node_modules/envos-app/agents/envos-concepts.md` before your first change. The essentials:
+Read `node_modules/@microclimates/envos-app/agents/envos-concepts.md` before your first change. The essentials:
 
 - A **card** is one thing that matters: a sensor, a relay, a climate monitor, an irrigation program.
   - `card.component`: its class. Identical for every card of that class. Read-only.
@@ -57,7 +57,7 @@ Read `node_modules/envos-app/agents/envos-concepts.md` before your first change.
 
 ## Using envos-app
 
-Recipes: `node_modules/envos-app/agents/sdk-cookbook.md`. Types: `node_modules/envos-app/dist/index.d.ts`.
+Recipes: `node_modules/@microclimates/envos-app/agents/sdk-cookbook.md`. Types: `node_modules/@microclimates/envos-app/dist/index.d.ts`.
 
 ```ts
 // Live data: in memory and instant. runApp() connects the sites your triggers use.
@@ -100,9 +100,9 @@ onHealthChange({ category: "monitor" }, ({ card, priorHealth, health }, ctx) => 
 6. **Keep tokens secret.** They live only in `.env` or the environment. Never log `process.env`.
 7. **Test every behavior** in `test/` with `startMockEnvos()` and `sampleSite()` or `cardFixture()`.
 8. **Handle errors by `err.code`**: `ENVOS_AUTH`, `ENVOS_WRITE_DENIED`, `ENVOS_NOT_FOUND`,
-   `ENVOS_NETWORK`, and so on. See `node_modules/envos-app/agents/troubleshooting.md`.
+   `ENVOS_NETWORK`, and so on. See `node_modules/@microclimates/envos-app/agents/troubleshooting.md`.
 
-Full rules and reasons: `node_modules/envos-app/agents/safety-rules.md`.
+Full rules and reasons: `node_modules/@microclimates/envos-app/agents/safety-rules.md`.
 
 ## Before you finish
 

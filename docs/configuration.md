@@ -6,7 +6,7 @@ The project's sites. It is safe to commit: it never contains tokens.
 
 ```json
 {
-  "$schema": "./node_modules/envos-app/schema/envos.schema.json",
+  "$schema": "./node_modules/@microclimates/envos-app/schema/envos.schema.json",
   "sites": {
     "north": {
       "url": "https://c1234-abcd.microclimates.com",

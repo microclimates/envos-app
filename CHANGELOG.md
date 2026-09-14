@@ -4,9 +4,18 @@ All notable changes to envos-app are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/). Until 1.0, minor versions may contain breaking changes.
 
-## [0.1.0] - Unreleased
+## [0.1.1] - Unreleased
 
-First release.
+### Fixed
+
+- The package is published as `@microclimates/envos-app`. `envos-app create` and `envos-app add-site`
+  failed with "Cannot locate the envos-app package root", and new projects depended on the
+  unpublished name `envos-app`. Imports, templates, `$schema` paths and docs now use the scoped name.
+  The CLI command is still `envos-app`.
+
+## [0.1.0] - 2026-09-14
+
+First release. Do not use: the CLI cannot create projects (fixed in 0.1.1).
 
 ### Added
 

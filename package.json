@@ -1,6 +1,6 @@
 {
   "name": "@microclimates/envos-app",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Build Node.js apps for EnvOS: a typed client, live card updates, triggers, test helpers, and a scaffolder made for AI-assisted coding.",
   "keywords": [
     "envos",

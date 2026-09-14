@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { EnvosClient, runApp, type Logger, type RunningApp } from "envos-app";
-import { SAMPLE_IDS, sampleSite, startMockEnvos, type MockEnvos } from "envos-app/testing";
+import { EnvosClient, runApp, type Logger, type RunningApp } from "@microclimates/envos-app";
+import { SAMPLE_IDS, sampleSite, startMockEnvos, type MockEnvos } from "@microclimates/envos-app/testing";
 import app from "../src/app.ts";
 
 // Runs the real app against a fake EnvOS site: no hardware, no token.

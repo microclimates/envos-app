@@ -2,7 +2,7 @@
 //
 //   node --env-file-if-exists=.env scripts/inspect-card.ts <cardId> [site]
 //   node --env-file-if-exists=.env scripts/inspect-card.ts --find "Greenhouse 1" [site]
-import { EnvosClient, type FieldDef } from "envos-app";
+import { EnvosClient, type FieldDef } from "@microclimates/envos-app";
 
 const [first, second, third] = process.argv.slice(2);
 const finding = first === "--find";

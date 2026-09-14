@@ -11,6 +11,7 @@ import {
   resolveSiteEndpoints,
 } from "../../src/index.js";
 import { LIVE_STREAM_PATH } from "../../src/client/url.js";
+import { PACKAGE_NAME } from "../../src/version.js";
 
 describe("resolveSiteEndpoints", () => {
   const expected = {
@@ -89,7 +90,8 @@ describe("names", () => {
 
 describe("VERSION", () => {
   it("matches package.json", () => {
-    const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string };
+    const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { name: string; version: string };
     expect(VERSION).toBe(pkg.version);
+    expect(PACKAGE_NAME).toBe(pkg.name);
   });
 });

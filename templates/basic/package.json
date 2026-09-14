@@ -15,7 +15,7 @@
     "cards": "envos-app cards"
   },
   "dependencies": {
-    "envos-app": "{{envosAppVersion}}"
+    "@microclimates/envos-app": "{{envosAppVersion}}"
   },
   "devDependencies": {
     "@types/node": "^22.18.0",

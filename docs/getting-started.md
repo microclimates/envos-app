@@ -13,7 +13,7 @@ This walks through creating an EnvOS app, connecting it to your site, and changi
 ## 2. Create the project
 
 ```sh
-npx envos-app create my-app --url https://c1234-abcd.microclimates.com --auth view
+npx @microclimates/envos-app create my-app --url https://c1234-abcd.microclimates.com --auth view
 cd my-app
 npm install
 ```

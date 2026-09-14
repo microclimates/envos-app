@@ -1,6 +1,6 @@
 # envos-app cookbook
 
-Task-sized recipes. Each assumes `import { ... } from "envos-app"`. Inside an app, use
+Task-sized recipes. Each assumes `import { ... } from "@microclimates/envos-app"`. Inside an app, use
 `ctx.site(name)`; in a script, `const client = await EnvosClient.fromConfig(); const site = client.site(name);`
 and `await client.close()` at the end.
 
@@ -190,8 +190,8 @@ await runApp(app, { client, logger });
 ## Test an app
 
 ```ts
-import { EnvosClient, runApp } from "envos-app";
-import { cardFixture, startMockEnvos } from "envos-app/testing";
+import { EnvosClient, runApp } from "@microclimates/envos-app";
+import { cardFixture, startMockEnvos } from "@microclimates/envos-app/testing";
 
 const mock = await startMockEnvos({
   cards: [

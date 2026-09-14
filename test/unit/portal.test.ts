@@ -67,7 +67,7 @@ describe("envosAppSnippet", () => {
       query: { period: "last_24h", metrics: "temp,humid", interval: "" },
       siteName: "gh1",
     });
-    expect(code).toContain('import { EnvosClient } from "envos-app";');
+    expect(code).toContain('import { EnvosClient } from "@microclimates/envos-app";');
     expect(code).toContain("ENVOS_GH1_TOKEN");
     expect(code).toContain('const site = client.site("gh1");');
     expect(code).toContain('await site.history.series("33002660.88319a", {\n  period: "last_24h",\n  metrics: ["temp", "humid"],\n})');

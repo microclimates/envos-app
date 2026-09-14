@@ -31,4 +31,4 @@ description: Add behavior that reacts to live EnvOS data (a reading changes, cro
 
 5. Run `npm run typecheck && npm test`.
 
-Recipes with complete code: `node_modules/envos-app/agents/sdk-cookbook.md`.
+Recipes with complete code: `node_modules/@microclimates/envos-app/agents/sdk-cookbook.md`.

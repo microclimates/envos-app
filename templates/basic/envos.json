@@ -1,4 +1,4 @@
 {
-  "$schema": "./node_modules/envos-app/schema/envos.schema.json",
+  "$schema": "./node_modules/@microclimates/envos-app/schema/envos.schema.json",
   "sites": {}
 }

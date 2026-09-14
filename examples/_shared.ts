@@ -1,6 +1,6 @@
 // Shared by the examples: a client for your site, or for a mock site when --mock is passed.
-import { EnvosClient, type AuthLevel } from "envos-app";
-import { sampleSite, startMockEnvos } from "envos-app/testing";
+import { EnvosClient, type AuthLevel } from "@microclimates/envos-app";
+import { sampleSite, startMockEnvos } from "@microclimates/envos-app/testing";
 
 export async function exampleClient(auth: AuthLevel = "view"): Promise<{ client: EnvosClient; done: () => Promise<void> }> {
   if (process.argv.includes("--mock")) {

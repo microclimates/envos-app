@@ -24,10 +24,9 @@ try {
     const app = join(work, `app-${template}`);
     run("node", [join(root, "dist/cli/index.js"), "create", app, "--yes", "--template", template], work);
 
-    // envos-app is not on npm yet during CI; point the dependency at the packed tarball.
     const pkgPath = join(app, "package.json");
     const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
-    pkg.dependencies["envos-app"] = `file:${tarball}`;
+    pkg.dependencies["@microclimates/envos-app"] = `file:${tarball}`;
     writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
 
     // Always the public registry: the generated project lives outside this repo's .npmrc.

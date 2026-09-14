@@ -2,7 +2,7 @@
  * envos-app: build Node.js apps for EnvOS.
  *
  * Start with {@link EnvosClient.fromConfig}, then use `client.site(name)`.
- * Test helpers live in `envos-app/testing`; developer-portal bindings in `envos-app/portal`.
+ * Test helpers live in `@microclimates/envos-app/testing`; developer-portal bindings in `@microclimates/envos-app/portal`.
  */
 export { VERSION } from "./version.js";
 

@@ -5,8 +5,8 @@
 //
 // On the mock site the example lowers humidity itself after a few seconds, so you can watch it act.
 // On a real site, set CLIMATE_ID and FOGGER_ID to your cards (see `npx envos-app cards`).
-import { EnvosClient, createConsoleLogger, defineApp, loadConfig, onHealthChange, onThreshold, runApp } from "envos-app";
-import { SAMPLE_IDS, sampleSite, startMockEnvos } from "envos-app/testing";
+import { EnvosClient, createConsoleLogger, defineApp, loadConfig, onHealthChange, onThreshold, runApp } from "@microclimates/envos-app";
+import { SAMPLE_IDS, sampleSite, startMockEnvos } from "@microclimates/envos-app/testing";
 
 const useMock = process.argv.includes("--mock");
 const dryRun = !process.argv.includes("--live-writes");

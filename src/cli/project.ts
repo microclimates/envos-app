@@ -6,6 +6,7 @@ import { CONFIG_FILE, validateConfig, type EnvosConfig, type SiteConfig } from "
 import { ConfigError } from "../client/errors.js";
 import type { AuthLevel } from "../model/auth.js";
 import { defaultTokenEnv, isValidSiteName } from "../model/names.js";
+import { PACKAGE_NAME } from "../version.js";
 
 /** The installed envos-app package directory (works from src/ and dist/). */
 export function packageRoot(): string {
@@ -14,7 +15,7 @@ export function packageRoot(): string {
     const pkg = join(dir, "package.json");
     if (existsSync(pkg)) {
       try {
-        if ((JSON.parse(readFileSync(pkg, "utf8")) as { name?: string }).name === "envos-app") return dir;
+        if ((JSON.parse(readFileSync(pkg, "utf8")) as { name?: string }).name === PACKAGE_NAME) return dir;
       } catch {
         // keep looking
       }
@@ -102,7 +103,7 @@ export async function addSiteToProject(dir: string, site: NewSite): Promise<{ co
     throw new ConfigError(`Invalid site name "${site.name}": use lowercase letters, digits, "-" and "_", starting with a letter`);
   }
   const configPath = join(dir, CONFIG_FILE);
-  let raw: Record<string, unknown> = { $schema: "./node_modules/envos-app/schema/envos.schema.json", sites: {} };
+  let raw: Record<string, unknown> = { $schema: "./node_modules/@microclimates/envos-app/schema/envos.schema.json", sites: {} };
   if (existsSync(configPath)) {
     try {
       raw = JSON.parse(await readFile(configPath, "utf8")) as Record<string, unknown>;

@@ -47,8 +47,8 @@ src/
   safety/               WriteGuard, audit sinks
   config/               envos.json validation and loading
   app/                  defineApp, runApp, triggers
-  testing/              mock EnvOS server, fixtures (export: envos-app/testing)
-  portal/               developer-portal operations + snippets (export: envos-app/portal)
+  testing/              mock EnvOS server, fixtures (export: @microclimates/envos-app/testing)
+  portal/               developer-portal operations + snippets (export: @microclimates/envos-app/portal)
   cli/                  envos-app create | add-site | doctor | cards
 templates/basic/        the project `envos-app create` copies (_gitignore → .gitignore)
 agents/                 guides shipped in the package for agents in customer projects

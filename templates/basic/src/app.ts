@@ -1,4 +1,4 @@
-import { defineApp, onHealthChange, onThreshold } from "envos-app";
+import { defineApp, onHealthChange, onThreshold } from "@microclimates/envos-app";
 
 /**
  * A starter app that only reads, so it is safe with a view-level token:

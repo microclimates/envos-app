@@ -26,7 +26,7 @@ describe("create", () => {
 
     const pkg = JSON.parse(await readFile(join(target, "package.json"), "utf8"));
     expect(pkg.name).toBe("my-greenhouse-app");
-    expect(pkg.dependencies["envos-app"]).toBe(`^${VERSION}`);
+    expect(pkg.dependencies["@microclimates/envos-app"]).toBe(`^${VERSION}`);
 
     const envos = JSON.parse(await readFile(join(target, "envos.json"), "utf8"));
     expect(envos.sites.gh1).toEqual({ url, auth: "control" });
@@ -65,7 +65,7 @@ describe("add-site", () => {
     expect(io.stdout.join("\n")).toContain('Updated site "lab"');
 
     const envos = JSON.parse(await readFile(join(dir, "envos.json"), "utf8"));
-    expect(envos.$schema).toBe("./node_modules/envos-app/schema/envos.schema.json");
+    expect(envos.$schema).toBe("./node_modules/@microclimates/envos-app/schema/envos.schema.json");
     expect(envos.sites.lab).toEqual({ url, auth: "config", dryRun: true });
 
     const agents = await readFile(join(dir, "AGENTS.md"), "utf8");

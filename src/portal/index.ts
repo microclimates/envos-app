@@ -1,5 +1,5 @@
 /**
- * Developer-portal bindings: `import { OPERATIONS, envosAppSnippet } from "envos-app/portal"`.
+ * Developer-portal bindings: `import { OPERATIONS, envosAppSnippet } from "@microclimates/envos-app/portal"`.
  *
  * The EnvOS developer portal (https://go.microclimates.com/developer) shows code for each REST
  * operation. This module gives it the envos-app equivalent, so the portal and the SDK never
@@ -75,7 +75,7 @@ export function envosAppSnippet(request: SnippetRequest): string | undefined {
     Object.entries(request.query ?? {}).filter(([, v]) => typeof v === "string" && v.trim() !== ""),
   );
   return [
-    `import { EnvosClient } from "envos-app";`,
+    `import { EnvosClient } from "@microclimates/envos-app";`,
     ``,
     `// Reads envos.json, and the token from ${defaultTokenEnv(site)}`,
     `const client = await EnvosClient.fromConfig();`,

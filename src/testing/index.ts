@@ -1,5 +1,5 @@
 /**
- * Test helpers: `import { startMockEnvos, sampleSite } from "envos-app/testing"`.
+ * Test helpers: `import { startMockEnvos, sampleSite } from "@microclimates/envos-app/testing"`.
  *
  * Run your app against a fake EnvOS site on localhost, with no hardware and no tokens.
  */
