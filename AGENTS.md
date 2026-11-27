@@ -103,7 +103,7 @@ The EnvOS developer portal (https://go.microclimates.com/developer, source in
 `mc-agentic-api/src/frontend`) and this package describe the same API. See
 `docs/developer-portal.md` for how they stay in sync.
 
-<!-- BEGIN ai-fleet 3f57309 (managed: edit agents/fleet-block.md in github.com/lorenwest/ai-fleet) -->
+<!-- BEGIN ai-fleet c7bc7b2 (managed: edit agents/fleet-block.md in github.com/lorenwest/ai-fleet) -->
 ## Microclimates agent rules (all agents, all repos)
 
 Managed by ai-fleet: edit `agents/fleet-block.md` in github.com/lorenwest/ai-fleet, never here. Details and evidence for every rule live in that repo (`playbook/`, `resources/`).
@@ -112,6 +112,8 @@ Managed by ai-fleet: edit `agents/fleet-block.md` in github.com/lorenwest/ai-fle
 - Every bug fix ships with a regression test that fails before the fix and passes after.
 - Say what must keep working, not only what must change; test both directions.
 - Commit only what you meant to change: stage explicit paths.
+- Put agent instructions in `AGENTS.md`. Never create `CLAUDE.md` files: one in a folder or its parents stops Claude Code loading `AGENTS.md`.
+- Search code with `rg` where it's installed, `grep` where it isn't. `rg` skips hidden and Git-ignored files unless given `--hidden --no-ignore`.
 - Default branch is `main`. Don't merge into it, deploy, or touch production unless the person asked.
 - Never print, commit or send secrets (`.env`, keys, tokens). Source code may go to any of our AI vendors; credentials go to none.
 - Anything others see (PR comments, issues, messages) needs the person's go-ahead.
