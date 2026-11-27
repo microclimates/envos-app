@@ -25,7 +25,6 @@ The project:
 ```
 my-app/
   AGENTS.md            instructions for AI coding tools, including your sites and their auth levels
-  CLAUDE.md            points Claude Code at AGENTS.md
   .claude/skills/      inspect-site, add-trigger, add-site
   envos.json           your sites (no secrets)
   .env.example         the token variables to set

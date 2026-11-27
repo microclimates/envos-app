@@ -21,8 +21,9 @@ describe("create", () => {
     await scaffold({ targetDir: target, site: { name: "gh1", url, auth: "control" } });
     const files = await listFiles(target);
 
-    expect(files).toEqual(expect.arrayContaining([".gitignore", "AGENTS.md", "CLAUDE.md", "envos.json", "src/app.ts", "test/app.test.ts"]));
+    expect(files).toEqual(expect.arrayContaining([".gitignore", "AGENTS.md", "envos.json", "src/app.ts", "test/app.test.ts"]));
     expect(files).not.toContain("_gitignore");
+    expect(files).not.toContain("CLAUDE.md");
 
     const pkg = JSON.parse(await readFile(join(target, "package.json"), "utf8"));
     expect(pkg.name).toBe("my-greenhouse-app");
