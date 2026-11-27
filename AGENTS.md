@@ -102,3 +102,33 @@ agents also read: `agents/envos-concepts.md`.
 The EnvOS developer portal (https://go.microclimates.com/developer, source in
 `mc-agentic-api/src/frontend`) and this package describe the same API. See
 `docs/developer-portal.md` for how they stay in sync.
+
+<!-- BEGIN ai-fleet 3f57309 (managed: edit agents/fleet-block.md in github.com/lorenwest/ai-fleet) -->
+## Microclimates agent rules (all agents, all repos)
+
+Managed by ai-fleet: edit `agents/fleet-block.md` in github.com/lorenwest/ai-fleet, never here. Details and evidence for every rule live in that repo (`playbook/`, `resources/`).
+
+**Work**
+- Every bug fix ships with a regression test that fails before the fix and passes after.
+- Say what must keep working, not only what must change; test both directions.
+- Commit only what you meant to change: stage explicit paths.
+- Default branch is `main`. Don't merge into it, deploy, or touch production unless the person asked.
+- Never print, commit or send secrets (`.env`, keys, tokens). Source code may go to any of our AI vendors; credentials go to none.
+- Anything others see (PR comments, issues, messages) needs the person's go-ahead.
+
+**Resources** (we use only what is already paid for; never suggest buying AI capacity)
+- Claude's 5-hour and weekly limits are the scarce resource. Pick a resource in this order, after privacy and fitness for the task:
+  1. capacity that expires soonest (Copilot credits before the 1st, Codex's 5-hour window);
+  2. local or flat-rate capacity for bulk work (Orin, local Ollama, Ollama Cloud);
+  3. Claude Sonnet; 4. Claude Opus, last.
+- Ollama Cloud is shared with our customer-facing assistant: one request at a time, and stop when `GET https://ollama.com/api/balance` shows weekly < 50% or session < 30% remaining.
+- How to call each resource and read its limits: `resources/models/*.md` in ai-fleet.
+- Until ai-fleet's `dispatch` is ready (its Phase 2), don't send work to other AI resources on your own; suggest it to the person instead.
+
+**Claude sessions**
+- Subagents: Haiku for search and exploration, Sonnet (the default) for most work, Opus only for hard design or debugging, chosen explicitly.
+- Long sessions cost the most. At natural stopping points, save to the project wiki (`/cls`) and suggest a `/clear`.
+
+**Learning**
+- When you learn something about a resource, a host, or how to brief or check work, tell the person so it goes into ai-fleet. Don't edit ai-fleet from another repo's session.
+<!-- END ai-fleet -->
