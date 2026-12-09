@@ -103,20 +103,41 @@ The EnvOS developer portal (https://go.microclimates.com/developer, source in
 `mc-agentic-api/src/frontend`) and this package describe the same API. See
 `docs/developer-portal.md` for how they stay in sync.
 
-<!-- BEGIN ai-fleet c7bc7b2 (managed: edit agents/fleet-block.md in github.com/lorenwest/ai-fleet) -->
-## Microclimates agent rules (all agents, all repos)
+<!-- BEGIN devtools devtools=0b10339b99a8b5accc63ca7e35174802849005d6 ai-fleet=a4d9c212ce0b1362979ce6497ea160f09ced8a04 -->
+Managed by devtools and ai-fleet. Edit `config/skills-sync/block.md` and `docs/agents/` in microclimates/devtools or `agents/fleet-block.md` in lorenwest/ai-fleet, then run `skills-sync`.
 
-Managed by ai-fleet: edit `agents/fleet-block.md` in github.com/lorenwest/ai-fleet, never here. Details and evidence for every rule live in that repo (`playbook/`, `resources/`).
+## Microclimates agent rules (all agents, all repos)
 
 **Work**
 - Every bug fix ships with a regression test that fails before the fix and passes after.
 - Say what must keep working, not only what must change; test both directions.
 - Commit only what you meant to change: stage explicit paths.
+- A change the person will publish carries its own version bump: bump the package version in the same commit, never a separate bump commit.
 - Put agent instructions in `AGENTS.md`. Never create `CLAUDE.md` files: one in a folder or its parents stops Claude Code loading `AGENTS.md`.
 - Search code with `rg` where it's installed, `grep` where it isn't. `rg` skips hidden and Git-ignored files unless given `--hidden --no-ignore`.
 - Default branch is `main`. Don't merge into it, deploy, or touch production unless the person asked.
 - Never print, commit or send secrets (`.env`, keys, tokens). Source code may go to any of our AI vendors; credentials go to none.
 - Anything others see (PR comments, issues, messages) needs the person's go-ahead.
+
+At a natural stopping point, use `/cls` to write a handoff and suggest a `/clear`.
+
+## Agent skills
+
+### Issue tracker
+
+Issues are tracked in GitHub Issues on microclimates/envos-app, through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels: needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## AI resources
+
+From ai-fleet: edit `agents/fleet-block.md` in github.com/lorenwest/ai-fleet, never here. Details and evidence for every rule live in that repo (`playbook/`, `resources/`).
 
 **Resources** (we use only what is already paid for; never suggest buying AI capacity)
 - Claude's 5-hour and weekly limits are the scarce resource. Pick a resource in this order, after privacy and fitness for the task:
@@ -127,10 +148,9 @@ Managed by ai-fleet: edit `agents/fleet-block.md` in github.com/lorenwest/ai-fle
 - How to call each resource and read its limits: `resources/models/*.md` in ai-fleet.
 - Until ai-fleet's `dispatch` is ready (its Phase 2), don't send work to other AI resources on your own; suggest it to the person instead.
 
-**Claude sessions**
-- Subagents: Haiku for search and exploration, Sonnet (the default) for most work, Opus only for hard design or debugging, chosen explicitly.
-- Long sessions cost the most. At natural stopping points, save to the project wiki (`/cls`) and suggest a `/clear`.
+**Subagents**
+- Haiku for search and exploration, Sonnet (the default) for most work, Opus only for hard design or debugging, chosen explicitly.
 
 **Learning**
 - When you learn something about a resource, a host, or how to brief or check work, tell the person so it goes into ai-fleet. Don't edit ai-fleet from another repo's session.
-<!-- END ai-fleet -->
+<!-- END devtools -->
