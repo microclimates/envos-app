@@ -103,7 +103,7 @@ The EnvOS developer portal (https://go.microclimates.com/developer, source in
 `mc-agentic-api/src/frontend`) and this package describe the same API. See
 `docs/developer-portal.md` for how they stay in sync.
 
-<!-- BEGIN devtools devtools=0b10339b99a8b5accc63ca7e35174802849005d6 ai-fleet=a4d9c212ce0b1362979ce6497ea160f09ced8a04 -->
+<!-- BEGIN devtools devtools=9e62d2478b2a7c5c030716cf53ef525ffd46cd9d ai-fleet=a4d9c212ce0b1362979ce6497ea160f09ced8a04 -->
 Managed by devtools and ai-fleet. Edit `config/skills-sync/block.md` and `docs/agents/` in microclimates/devtools or `agents/fleet-block.md` in lorenwest/ai-fleet, then run `skills-sync`.
 
 ## Microclimates agent rules (all agents, all repos)
@@ -134,6 +134,10 @@ The five default labels: needs-triage, needs-info, ready-for-agent, ready-for-hu
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Workflow
+
+Areas, where issues live, the `Repos:` line, core fields, the Build status comment and readiness rules. See `docs/agents/workflow.md`.
 
 ## AI resources
 
