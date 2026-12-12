@@ -1,8 +1,8 @@
 # Workflow rules
 
-Version: 1.0
+Version: 1.1
 
-The rules that every workflow piece follows: the `grill-me` and `show-me` skills, the workflow service, the builder (`dev build`), `board-fields` and `readiness`. Each one reports the version it follows ("workflow rules 1.0"). The rules come from the decisions table on issue #60 in the `devtools` repo of the `microclimates` org; `[D9]` cites decision 9 there. Edit this file only in devtools, bump the version in the same commit (minor for an added or clarified rule, major when a reader of the old version would now do the wrong thing), then run `skills-sync`.
+The rules that every workflow piece follows: the `grill-me` and `show-me` skills, the workflow service, the builder (`dev build`), `board-fields` and `readiness`. Each one reports the version it follows ("workflow rules 1.0"). The rules come from the decisions table on issue #60 in the `devtools` repo of the `microclimates` org; `[D9]` cites decision 9 there, and `[EA39-D8]` cites decision 8 on issue #39 in `microclimates/envos-agent`. Edit this file only in devtools, bump the version in the same commit (minor for an added or clarified rule, major when a reader of the old version would now do the wrong thing), then run `skills-sync`.
 
 ## 1. Words
 
@@ -168,7 +168,7 @@ Updated: 2026-12-10T18:04:00Z
 
 | Item | Applies to | Requirement | Reason text when missing |
 |---|---|---|---|
-| `decisions` | all | No "Open decisions" or "Open questions" section with content other than "None", no `wayfinder:map` label, and no unanswered grilling question. | "Open decisions remain: resolve them with grill-me first." |
+| `decisions` | all | No "Open decisions" or "Open questions" section with content other than "None", no `wayfinder:map` label, and no unanswered grilling question (section 12). | "Open decisions remain: resolve them with grill-me first." |
 | `acceptance` | all | An "Acceptance", "Acceptance criteria" or "Done when" section with at least one `- [ ]` item. | "No acceptance criteria: add an Acceptance section with checkable items." |
 | `priority` | all | Priority is set on the home Area. | "No priority: set P0-P3 on the home Area." |
 | `deadline` | all | Deadline is set and agrees with the dates (section 7). Unknown counts as set: the work can be built before its deadline is decided. | "Deadline unset or in conflict: set Deadline and its dates, or resolve the conflict." |
@@ -183,3 +183,11 @@ Updated: 2026-12-10T18:04:00Z
 
 1. Each workflow skill (`grill-me`, `show-me`) has one SKILL.md source, kept in devtools. [D16]
 2. The workflow service in envos-agent serves the same text as MCP prompts and through a `get_instructions` tool. That way ChatGPT and other MCP clients get the same text and version as Claude Code, which loads the same files as `mc` plugin skills. Each skill states the version of these rules that it follows. [D16]
+
+## 12. Attention
+
+What `show-me` and the workflow service's `get_blockages` lead with, beyond Blocked Status and stale or unreadable Build status comments (section 9).
+
+1. An unanswered grilling question is either an open issue labelled `wayfinder:grilling`, or an "Open questions" or "Open decisions" section with content other than "None" in an issue whose Status is Grilling. [EA39-D8]
+2. A deadline is threatened when the issue is not Delivered or Done and its date (Hard deadline, else Target) either has passed, or is within 7 days while Status is Grilling, AFK-ready, Queued or Blocked. Work in Building or Verifying is not threatened until its date passes. [EA39-D9]
+3. A threatened Hard deadline and a threatened Target are reported separately, each with its date. [EA39-D9]
