@@ -103,13 +103,14 @@ The EnvOS developer portal (https://go.microclimates.com/developer, source in
 `mc-agentic-api/src/frontend`) and this package describe the same API. See
 `docs/developer-portal.md` for how they stay in sync.
 
-<!-- BEGIN devtools devtools=9e62d2478b2a7c5c030716cf53ef525ffd46cd9d ai-fleet=a4d9c212ce0b1362979ce6497ea160f09ced8a04 -->
+<!-- BEGIN devtools devtools=f592e8ccf375ee427e570d877acea4c1813bff95 ai-fleet=a4d9c212ce0b1362979ce6497ea160f09ced8a04 -->
 Managed by devtools and ai-fleet. Edit `config/skills-sync/block.md` and `docs/agents/` in microclimates/devtools or `agents/fleet-block.md` in lorenwest/ai-fleet, then run `skills-sync`.
 
 ## Microclimates agent rules (all agents, all repos)
 
 **Work**
 - Every bug fix ships with a regression test that fails before the fix and passes after.
+- Every test proves real behavior. Write tests for observable behavior, edge cases, and failure modes that fail when the underlying code breaks. Skip trivial wrappers, constants, framework or standard-library behavior, and mocked-out tests that pass even if the real feature is broken. Give each test (or table case) a distinct case to prove at its layer, and keep pure logic in fast unit tests instead of repeating it in internal/app or Playwright tests.
 - Say what must keep working, not only what must change; test both directions.
 - Commit only what you meant to change: stage explicit paths.
 - A change the person will publish carries its own version bump: bump the package version in the same commit, never a separate bump commit.
