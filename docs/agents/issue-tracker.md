@@ -8,9 +8,23 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Read an issue**: `gh issue view <number> --json number,title,body,labels,comments`.
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
 - **Make an issue a sub-issue of a parent**: `gh issue create --parent <parent> ...`, or `gh issue edit <parent> --add-sub-issue <child>` afterwards (`gh` 2.94+). Older `gh`: `gh api --method POST repos/<owner>/<repo>/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>` (database id, as in **Blocking** below). Without sub-issues, put `Part of #<parent>` at the top of the child body.
+- **Edit an issue body**: `dev issue-read` then `dev issue-edit`, see **Editing an issue body** below. Not `gh issue edit --body`.
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: `gh issue close <number> --comment "..."`
+
+## Editing an issue body
+
+Never save an issue body with `gh issue edit --body` / `--body-file`: it silently overwrites an edit made since you read the issue (another groomer's, or Loren's on github.com). Use the devtools helper, which writes only if the issue is unchanged since you read it:
+
+1. `dev issue-read <owner/repo#n>` prints `stamp: <stamp>` (the issue's `updatedAt` plus a hash of its body), a blank line, then the body. Keep the stamp.
+2. Write the new body to a file (or stdin).
+3. `dev issue-edit <owner/repo#n> --body-file <file|-> --expect-stamp <stamp>`.
+   - Exit 0: saved. It prints `saved <ref>`, then the saved stamp and body.
+   - Exit 3: clash, nothing saved. stderr says so; stdout is the current stamp and body. Merge your change into that body, then repeat step 3 with the new stamp. Tell the person the issue changed under you.
+   - Exit 1: any other failure (no such issue, unreadable file, GitHub error).
+
+`updatedAt` also moves on comments and label changes, so a comment or label added after your read counts as a clash too. That is deliberate (conservative): re-read and retry. Titles, labels and comments don't need the check; only bodies do.
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 

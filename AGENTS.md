@@ -103,7 +103,7 @@ The EnvOS developer portal (https://go.microclimates.com/developer, source in
 `mc-agentic-api/src/frontend`) and this package describe the same API. See
 `docs/developer-portal.md` for how they stay in sync.
 
-<!-- BEGIN devtools devtools=7e56e6a530bdc875770c2ebe99083e90fe89e4dd ai-fleet=a4d9c212ce0b1362979ce6497ea160f09ced8a04 -->
+<!-- BEGIN devtools devtools=ca613d4378e51eed41eb853d3101df93d704178c ai-fleet=a4d9c212ce0b1362979ce6497ea160f09ced8a04 -->
 Managed by devtools and ai-fleet. Edit `config/skills-sync/block.md` and `docs/agents/` in microclimates/devtools or `agents/fleet-block.md` in lorenwest/ai-fleet, then run `skills-sync`.
 
 ## Microclimates agent rules (all agents, all repos)
@@ -116,11 +116,11 @@ Managed by devtools and ai-fleet. Edit `config/skills-sync/block.md` and `docs/a
 - A change the person will publish carries its own version bump: bump the package version in the same commit, never a separate bump commit.
 - Put agent instructions in `AGENTS.md`. Never create `CLAUDE.md` files: one in a folder or its parents stops Claude Code loading `AGENTS.md`.
 - Search code with `rg` where it's installed, `grep` where it isn't. `rg` skips hidden and Git-ignored files unless given `--hidden --no-ignore`.
-- Default branch is `main`. Don't merge into it, deploy, or touch production unless the person asked.
+- Default branch is `main`. Merge into it only when the person asked or the work protocol allows it (`docs/agents/workflow.md` section 5). Don't deploy or touch production unless the person asked.
 - Never print, commit or send secrets (`.env`, keys, tokens). Source code may go to any of our AI vendors; credentials go to none.
-- Anything others see (PR comments, issues, messages) needs the person's go-ahead.
+- Anything others see (PR comments, issues, messages) needs the person's go-ahead, apart from the issue labels and comments the work protocol posts.
 
-At a natural stopping point, use `/cls` to write a handoff and suggest a `/clear`.
+At a natural stopping point, use `/cls` to post a status comment on the issue (or save a handoff when no issue is in play) and suggest a `/clear`.
 
 ## Agent skills
 
@@ -138,7 +138,7 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 
 ### Workflow
 
-Areas, where issues live, the `Repos:` line, core fields, the Build status comment and readiness rules. See `docs/agents/workflow.md`.
+Capture, groom, build, ship: the issue is the record, `ready` and `building` labels show its state, one T3 worktree thread builds each issue and merges to main when its tests pass. See `docs/agents/workflow.md`.
 
 ## AI resources
 
