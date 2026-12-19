@@ -103,7 +103,7 @@ The EnvOS developer portal (https://go.microclimates.com/developer, source in
 `mc-agentic-api/src/frontend`) and this package describe the same API. See
 `docs/developer-portal.md` for how they stay in sync.
 
-<!-- BEGIN devtools devtools=ca613d4378e51eed41eb853d3101df93d704178c ai-fleet=a4d9c212ce0b1362979ce6497ea160f09ced8a04 -->
+<!-- BEGIN devtools devtools=9f002afc56241e1334411741a5bac464c972f59c ai-fleet=a4d9c212ce0b1362979ce6497ea160f09ced8a04 -->
 Managed by devtools and ai-fleet. Edit `config/skills-sync/block.md` and `docs/agents/` in microclimates/devtools or `agents/fleet-block.md` in lorenwest/ai-fleet, then run `skills-sync`.
 
 ## Microclimates agent rules (all agents, all repos)

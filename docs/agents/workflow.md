@@ -1,6 +1,6 @@
 # Work protocol
 
-Version: 2.0
+Version: 2.1
 
 How work goes from an idea to main: capture, groom, build, ship. GitHub issues hold the work; T3 threads do it. Edit this file only in devtools, bump the version in the same commit (minor for an added or clarified rule, major when a reader of the old version would now do the wrong thing), then run `skills-sync`. It replaces the Area workflow rules (1.x, now `docs/workflow-v1.md` in devtools).
 
@@ -26,7 +26,9 @@ A blocked issue keeps its label and says what it waits on in its latest status c
 
 "Capture: …" or "new issue: …" makes an open issue with a title and a few lines. No grilling, no labels. Capture is cheap; grooming is where the thinking goes.
 
-## 4. Groom: "groom #n"
+## 4. Groom
+
+Ask to groom an issue ("groom this", "groom #14").
 
 1. Read the issue, its sub-issues and the code it touches, then grill the person one question at a time until no decision is open.
 2. Write the result into the body: goal, decisions, a "Must keep working" section, and an "Acceptance" section of `- [ ]` items that tests can prove.
@@ -34,7 +36,9 @@ A blocked issue keeps its label and says what it waits on in its latest status c
 4. Choose the build model and write it on its own line of the body: `Model: sonnet` for clear, mechanical work, where the build thread writes the code itself; `Model: opus` for hard or design-heavy work, where the build thread writes the code itself or hands well-defined pieces to a Sonnet subagent.
 5. When nothing is open, add `ready`.
 
-## 5. Build: "build #n"
+## 5. Build: `/mc:implement`
+
+The implement skill carries out this section. A thread already about one issue (branch `<n>-<slug>`, or one issue linked to the T3 thread) needs no argument; from anywhere else, name the issue (`/mc:implement 14`) and the skill starts its build thread.
 
 1. Start one T3 thread per issue on its own worktree, on the issue's `Model:` (Sonnet when it has none): base `origin/main`, branch `<n>-<slug>` (e.g. `14-pace-odoo-writes`). The project's `worktree-setup` script clones `node_modules` into it. Several issues build in parallel as separate threads; the thread that started them stays free for the person.
 2. Swap `ready` for `building`.
