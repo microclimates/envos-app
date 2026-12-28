@@ -103,7 +103,7 @@ The EnvOS developer portal (https://go.microclimates.com/developer, source in
 `mc-agentic-api/src/frontend`) and this package describe the same API. See
 `docs/developer-portal.md` for how they stay in sync.
 
-<!-- BEGIN devtools devtools=1977b68a33fb975731a6b2b3c7723ee72e9204aa ai-fleet=a4d9c212ce0b1362979ce6497ea160f09ced8a04 -->
+<!-- BEGIN devtools devtools=85ff25b290d7a290d53bc486e9559072982be4fb ai-fleet=a4d9c212ce0b1362979ce6497ea160f09ced8a04 -->
 Managed by devtools and ai-fleet. Edit `config/skills-sync/block.md` and `docs/agents/` in microclimates/devtools or `agents/fleet-block.md` in lorenwest/ai-fleet, then run `skills-sync`.
 
 ## Microclimates agent rules (all agents, all repos)
@@ -124,7 +124,7 @@ After the delivery confirmation, background results are silent. A "Delegated tas
 - A change the person will publish carries its own version bump: bump the package version in the same commit, never a separate bump commit.
 - Put agent instructions in `AGENTS.md`. Never create `CLAUDE.md` files: one in a folder or its parents stops Claude Code loading `AGENTS.md`.
 - Search code with `rg` where it's installed, `grep` where it isn't. `rg` skips hidden and Git-ignored files unless given `--hidden --no-ignore`.
-- Default branch is `main`. Merge into it only when the person asked or the work protocol allows it (`docs/agents/workflow.md` section 5). Don't deploy or touch production unless the person asked.
+- Default branch is `main`. Merge into it only when the person asked or the work protocol allows it (`docs/agents/workflow.md` section 5). Don't deploy or touch production unless the person asked or this repo's `AGENTS.md` records their standing approval (section 5b).
 - Never print, commit or send secrets (`.env`, keys, tokens). Source code may go to any of our AI vendors; credentials go to none.
 - Anything others see (PR comments, issues, messages) needs the person's go-ahead, apart from the issue labels and comments the work protocol posts.
 

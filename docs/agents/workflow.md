@@ -1,6 +1,6 @@
 # Work protocol
 
-Version: 2.3
+Version: 2.4
 
 How work goes from an idea to main: capture, groom, build, ship. GitHub issues hold the work; T3 threads do it. Edit this file only in devtools, bump the version in the same commit (minor for an added or clarified rule, major when a reader of the old version would now do the wrong thing), then run `skills-sync`. It replaces the Area workflow rules (1.x, now `docs/workflow-v1.md` in devtools).
 
@@ -44,7 +44,7 @@ The implement skill carries out this section. A thread already about one issue (
 2. Swap `ready` for `building`.
 3. Build test-first against the acceptance items. Anything over about 10 seconds, test runs included, goes in the background; act on each result as it arrives. Use Haiku for wide searches; skip subagents for short jobs (each costs about 35k tokens to start). Commit on the branch as the work goes; bump the package version in the same commit as a change that will be published.
 4. When every acceptance item is proven and the repo's full test suite passes: rebase on `origin/main`, rerun the tests, fast-forward main to the branch, push main, tick the acceptance items, post a done comment (what changed, the commits, the test results), remove `building` and close the issue. This is a standing request to merge: no further go-ahead is needed.
-5. Deploys, releases and anything touching production or live data still need the person's go-ahead, every time.
+5. Deploys, releases and anything touching production or live data still need the person's go-ahead, every time, unless the repository has a standing approval (section 5b).
 6. If the build can't finish (a test it can't make pass, a decision it can't make, a conflict on rebase), it stops, pushes its branch, posts a status comment saying what it needs, and leaves `building` on.
 
 ## 5a. Fast Dev for local iteration
@@ -69,6 +69,17 @@ Use this loop for clear, reversible local iterations, including inside an issue 
    | Unresolved failure | One T3 input request |
 
    The delivery confirmation in step 4 still goes out, and a status question from the person always gets an answer. For rollback or an unresolved failure, issue one native T3 input request from the original conversation with impact, active revision and decision needed. A delegated question or new top-level thread does not provide the same mobile routing.
+
+## 5b. Fast production releases
+
+For repositories with a `deploy/release.json`. `dev release` pushes the commit to main, builds it beside the running service, switches over, and puts the previous release back if the new one is unhealthy. Target: under a minute from the finished edit to live. A repository's own release instructions win over this section.
+
+1. **Approval.** Each release needs the person's go-ahead, unless the repository's `AGENTS.md` records a standing approval from the person, with its date. Only the person can give one, for one repository. It never covers live data or migrations, credentials, infrastructure, customer hardware, or changes to the release path itself: ask for those every time.
+2. **Make it easy to undo.** One change per commit. Keep stored data readable by the previous version, because undo restores code, not data. If a change can't be made reversible, say so before releasing it.
+3. **Check, then release.** Run the focused tests for the change, with a regression test for a bug fix. Commit, run `dev release`, and say it is live in a line or two. Don't wait for the full suite.
+4. **Check the rest in the background.** Run the repository's full suite on the released commit and handle the result as section 5a step 6 says. Fix a real failure and release the fix, at most twice, then undo the change. That repair is covered by the approval for the change itself. Never loosen a test to make it pass.
+5. **Undo at once.** When the person dislikes a change or it misbehaves, run `dev release --undo <commit>` first and work on a better version afterwards.
+6. **When a release fails,** the previous version is already back, but main still holds the failed commit. Fix it or undo it straight away, so the next release doesn't carry it. If the command reports that recovery needs attention, production may be down: tell the person immediately.
 
 ## 6. Status comments
 
