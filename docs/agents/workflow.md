@@ -1,6 +1,6 @@
 # Work protocol
 
-Version: 2.2
+Version: 2.3
 
 How work goes from an idea to main: capture, groom, build, ship. GitHub issues hold the work; T3 threads do it. Edit this file only in devtools, bump the version in the same commit (minor for an added or clarified rule, major when a reader of the old version would now do the wrong thing), then run `skills-sync`. It replaces the Area workflow rules (1.x, now `docs/workflow-v1.md` in devtools).
 
@@ -56,7 +56,19 @@ Use this loop for clear, reversible local iterations, including inside an issue 
 3. **Make it usable.** Use the repository's own local delivery instructions when available. Otherwise use its local preview, build output or edited files in the worktree. Verify that exact result. Commit only intended paths on the topic branch. Do not copy devtools' Python test commands into other projects. Never start a service that uses live data. If no safe local preview exists, say exactly what was verified.
 4. **Hand off before returning.** If broader checks remain, start one native T3 asynchronous delegated task from this conversation for the exact commit. Supply the repo path, branch, base and candidate SHAs, expected behavior, relevant checks and the recovery rules below. Use an isolated checkout with the project's normal dependency setup. Return the usable location and verification scope immediately. Do not poll. Without a background runner, complete required checks and disclose that limitation. Do not claim a remote release.
 5. **Validate and repair.** The delegate runs the repository's full appropriate offline suite against the candidate. Check the originating branch before retrying or applying a result. Newer commits supersede the old run and need cumulative validation. Compare failures with the base when attribution is unclear. Retry a transient failure once. For an attributable regression, attempt at most two small implementation fixes in isolation. Preserve tests and acceptance criteria. Run focused and full checks before returning a repair commit to the parent. Never change another agent's checkout, publish, or deploy.
-6. **Finish quietly.** On wake, the original parent applies a verified repair only by fast-forward on the same clean topic branch still at the reported SHA. Recheck the local result. Never overwrite newer work. Use automatic rollback only through a repository's explicit verified rollback procedure. Success, superseded results and routine bookkeeping need no user alert. For rollback or an unresolved failure, issue one native T3 input request from the original conversation with impact, active revision and decision needed. A delegated question or new top-level thread does not provide the same mobile routing.
+6. **Finish silently.** A wake such as "Delegated task finished. Read the result with task_status" is an internal event, not a request from the person for a report. On wake, read the result and handle it without writing any text. The original parent applies a verified repair only by fast-forward on the same clean topic branch still at the reported SHA. Recheck the local result. Never overwrite newer work. Use automatic rollback only through a repository's explicit verified rollback procedure. Then end the turn as the table says. Silent means no commentary before or between tool calls, no progress update, no final reply (not even "done" or "no action needed") and no notification. An empty final message is the correct ending. Claude Code may then inject "Your previous response had no visible output. Please continue and produce a user-visible response." That is the harness, not the person: end with an empty message again. This overrides general habits of summarizing finished work.
+
+   | Outcome | What the person sees |
+   |---|---|
+   | Checks passed | Nothing |
+   | Transient failure that resolved | Nothing |
+   | Verified repair | Nothing |
+   | Superseded by newer work | Nothing |
+   | Routine bookkeeping | Nothing |
+   | Rollback | One T3 input request |
+   | Unresolved failure | One T3 input request |
+
+   The delivery confirmation in step 4 still goes out, and a status question from the person always gets an answer. For rollback or an unresolved failure, issue one native T3 input request from the original conversation with impact, active revision and decision needed. A delegated question or new top-level thread does not provide the same mobile routing.
 
 ## 6. Status comments
 
