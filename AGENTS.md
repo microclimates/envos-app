@@ -103,7 +103,7 @@ The EnvOS developer portal (https://go.microclimates.com/developer, source in
 `mc-agentic-api/src/frontend`) and this package describe the same API. See
 `docs/developer-portal.md` for how they stay in sync.
 
-<!-- BEGIN devtools devtools=a5a6466788727fe2275695ca9dc6e596d3f2a5e9 ai-fleet=a4d9c212ce0b1362979ce6497ea160f09ced8a04 -->
+<!-- BEGIN devtools devtools=a38666b47504c5fb42483365be808722346d16df ai-fleet=a4d9c212ce0b1362979ce6497ea160f09ced8a04 -->
 Managed by devtools and ai-fleet. Edit `config/skills-sync/block.md` and `docs/agents/` in microclimates/devtools or `agents/fleet-block.md` in lorenwest/ai-fleet, then run `skills-sync`.
 
 ## Microclimates agent rules (all agents, all repos)
@@ -121,7 +121,7 @@ After the delivery confirmation, background results are silent. A "Delegated tas
 - Every test proves real behavior. Write tests for observable behavior, edge cases, and failure modes that fail when the underlying code breaks. Skip trivial wrappers, constants, framework or standard-library behavior, and mocked-out tests that pass even if the real feature is broken. Give each test (or table case) a distinct case to prove at its layer, and keep pure logic in fast unit tests instead of repeating it in internal/app or Playwright tests.
 - Say what must keep working, not only what must change; test both directions.
 - Commit only what you meant to change: stage explicit paths.
-- A change the person will publish carries its own version bump: bump the package version in the same commit, never a separate bump commit.
+- Publishing a module is what changes its version, never a commit or a push to main. Leave `version` in `package.json` alone: the release script raises it when it publishes. Where a repo has no such script, raise it as part of publishing.
 - Put agent instructions in `AGENTS.md`. Never create `CLAUDE.md` files: one in a folder or its parents stops Claude Code loading `AGENTS.md`.
 - Search code with `rg` where it's installed, `grep` where it isn't. `rg` skips hidden and Git-ignored files unless given `--hidden --no-ignore`.
 - Default branch is `main`. Merge into it when the person asked or the work protocol allows it (`docs/agents/workflow.md` sections 5 and 5c): small, reversible changes go in once their focused tests pass, without waiting for the full suite. Don't deploy or touch production unless the person asked or this repo's `AGENTS.md` records their standing approval (section 5b).

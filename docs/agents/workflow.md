@@ -1,6 +1,6 @@
 # Work protocol
 
-Version: 3.0
+Version: 4.0
 
 How work goes from an idea to main: capture, groom, build, ship. GitHub issues hold the work; T3 threads do it. Edit this file only in devtools, bump the version in the same commit (minor for an added or clarified rule, major when a reader of the old version would now do the wrong thing), then run `skills-sync`. It replaces the Area workflow rules (1.x, now `docs/workflow-v1.md` in devtools).
 
@@ -42,7 +42,7 @@ The implement skill carries out this section. A thread already about one issue (
 
 1. Start one T3 thread per issue on its own worktree, on the issue's `Model:` (Sonnet when it has none): base `origin/main`, branch `<n>-<slug>` (e.g. `14-pace-odoo-writes`). The project's `worktree-setup` script clones `node_modules` into it. Several issues build in parallel as separate threads; the thread that started them stays free for the person.
 2. Swap `ready` for `building`.
-3. Build test-first against the acceptance items. Anything over about 10 seconds, test runs included, goes in the background; act on each result as it arrives. Use Haiku for wide searches; skip subagents for short jobs (each costs about 35k tokens to start). Commit on the branch as the work goes; bump the package version in the same commit as a change that will be published.
+3. Build test-first against the acceptance items. Anything over about 10 seconds, test runs included, goes in the background; act on each result as it arrives. Use Haiku for wide searches; skip subagents for short jobs (each costs about 35k tokens to start). Commit on the branch as the work goes.
 4. When every acceptance item is proven by focused tests (those for the code changed): rebase on `origin/main`, rerun them, fast-forward main to the branch, push main, tick the acceptance items, post a done comment (what changed, the commits, the test results), remove `building` and close the issue. This is a standing request to merge: no further go-ahead is needed. Don't wait for the full suite; run it afterwards as section 5c says.
 5. Deploys, releases and anything touching production or live data still need the person's go-ahead, every time, unless the repository has a standing approval (section 5b).
 6. If the build can't finish (a test it can't make pass, a decision it can't make, a conflict on rebase), it stops, pushes its branch, posts a status comment saying what it needs, and leaves `building` on.
