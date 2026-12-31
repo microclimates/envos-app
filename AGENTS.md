@@ -103,7 +103,7 @@ The EnvOS developer portal (https://go.microclimates.com/developer, source in
 `mc-agentic-api/src/frontend`) and this package describe the same API. See
 `docs/developer-portal.md` for how they stay in sync.
 
-<!-- BEGIN devtools devtools=0c4633db8c261c807485dd82d710814fecd0f7f2 ai-fleet=a4d9c212ce0b1362979ce6497ea160f09ced8a04 -->
+<!-- BEGIN devtools devtools=a5a6466788727fe2275695ca9dc6e596d3f2a5e9 ai-fleet=a4d9c212ce0b1362979ce6497ea160f09ced8a04 -->
 Managed by devtools and ai-fleet. Edit `config/skills-sync/block.md` and `docs/agents/` in microclimates/devtools or `agents/fleet-block.md` in lorenwest/ai-fleet, then run `skills-sync`.
 
 ## Microclimates agent rules (all agents, all repos)
@@ -112,7 +112,7 @@ Managed by devtools and ai-fleet. Edit `config/skills-sync/block.md` and `docs/a
 
 **Fast Dev**
 
-For small, reversible local changes, use Fast Dev by default. Aim for a usable result within 60 seconds. Follow the repo's local delivery instructions or the portable procedure in `docs/agents/workflow.md` section 5a. Keep the originating conversation. Once the requested behavior works and focused checks pass, commit the intended paths locally on a topic branch. Hand off any broader validation asynchronously against that commit, deliver the usable result and focused checks immediately, and end the turn. The 60-second target applies to delivery. Keep full-suite runs, retries, unrelated failure investigation and fixture repairs out of the delivery path. Follow section 5a for recovery and notification. Never infer permission to publish or deploy from Fast Dev.
+For small, reversible local changes, use Fast Dev by default. Aim for a usable result within 60 seconds. Follow the repo's local delivery instructions or the portable procedure in `docs/agents/workflow.md` section 5a. Keep the originating conversation. Once the requested behavior works and focused checks pass, commit the intended paths and push them to `main` (`docs/agents/workflow.md` section 5c). Run broader validation in the background against that commit, deliver the usable result and focused checks immediately, and end the turn. The 60-second target applies to delivery. Keep full-suite runs, retries, unrelated failure investigation and fixture repairs out of the delivery path. Follow section 5a for recovery and notification. Never infer permission to publish or deploy from Fast Dev.
 
 After the delivery confirmation, background results are silent. A "Delegated task finished" wake is an internal event, not a request from the person for a report. Read the result, handle it, and end the turn with no text at all: no commentary before or between tool calls, no progress update, no final reply, no notification. This covers success, transient failures that resolve, verified repairs, superseded work and routine bookkeeping. An empty final message is the correct and complete ending here. If the agent harness then asks for a visible response ("Your previous response had no visible output"), that is automatic, not the person: end with an empty message again. Speak only for a rollback or an unresolved failure (one native T3 input request from the original conversation, per section 5a, with no added summary), or when the person asks for status.
 
@@ -124,7 +124,7 @@ After the delivery confirmation, background results are silent. A "Delegated tas
 - A change the person will publish carries its own version bump: bump the package version in the same commit, never a separate bump commit.
 - Put agent instructions in `AGENTS.md`. Never create `CLAUDE.md` files: one in a folder or its parents stops Claude Code loading `AGENTS.md`.
 - Search code with `rg` where it's installed, `grep` where it isn't. `rg` skips hidden and Git-ignored files unless given `--hidden --no-ignore`.
-- Default branch is `main`. Merge into it only when the person asked or the work protocol allows it (`docs/agents/workflow.md` section 5). Don't deploy or touch production unless the person asked or this repo's `AGENTS.md` records their standing approval (section 5b).
+- Default branch is `main`. Merge into it when the person asked or the work protocol allows it (`docs/agents/workflow.md` sections 5 and 5c): small, reversible changes go in once their focused tests pass, without waiting for the full suite. Don't deploy or touch production unless the person asked or this repo's `AGENTS.md` records their standing approval (section 5b).
 - Never print, commit or send secrets (`.env`, keys, tokens). Source code may go to any of our AI vendors; credentials go to none.
 - Anything others see (PR comments, issues, messages) needs the person's go-ahead, apart from the issue labels and comments the work protocol posts.
 
@@ -146,7 +146,7 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 
 ### Workflow
 
-Capture, groom, build, ship: the issue is the record, `ready` and `building` labels show its state, one T3 worktree thread builds each issue and merges to main when its tests pass. See `docs/agents/workflow.md`.
+Capture, groom, build, ship: the issue is the record, `ready` and `building` labels show its state, one T3 worktree thread builds each issue and merges to main when its focused tests pass. See `docs/agents/workflow.md`.
 
 ## AI resources
 
