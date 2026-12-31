@@ -1,6 +1,6 @@
 # Work protocol
 
-Version: 4.0
+Version: 4.1
 
 How work goes from an idea to main: capture, groom, build, ship. GitHub issues hold the work; T3 threads do it. Edit this file only in devtools, bump the version in the same commit (minor for an added or clarified rule, major when a reader of the old version would now do the wrong thing), then run `skills-sync`. It replaces the Area workflow rules (1.x, now `docs/workflow-v1.md` in devtools).
 
@@ -87,6 +87,7 @@ A small, reversible change goes to main as soon as its focused tests pass, in ev
 
 1. **Check and push.** Run the focused tests, with a regression test for a bug fix. Commit one change per commit, rebase on `origin/main` and push main. Say it is on main in a line or two.
 2. **Check the rest in the background.** Run the repository's full suite on the pushed commit and handle the result as section 5a step 6 says. Fix a real failure this change caused and push the fix, at most twice, then revert the change. Leave failures it didn't cause, and never loosen a test to make it pass.
+   - **End the turn once it is running.** Start the suite as a background command whose completion wakes the thread, and don't hold the thread waiting on it (in T3, don't call `t3_background_wait` for it), so it doesn't show as working for the length of the run.
 3. **Not covered.** Irreversible changes, live data, migrations, credentials and changes to delivery itself wait for the full suite. Where a push to main itself publishes or deploys, pushing needs the go-ahead that release needs. Publishing and deploying are unchanged (sections 5 and 5b).
 
 ## 6. Status comments

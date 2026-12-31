@@ -103,7 +103,7 @@ The EnvOS developer portal (https://go.microclimates.com/developer, source in
 `mc-agentic-api/src/frontend`) and this package describe the same API. See
 `docs/developer-portal.md` for how they stay in sync.
 
-<!-- BEGIN devtools devtools=a38666b47504c5fb42483365be808722346d16df ai-fleet=a4d9c212ce0b1362979ce6497ea160f09ced8a04 -->
+<!-- BEGIN devtools devtools=a48dcac8159b84c505d7c35f9ffb75ef386ac0c1 ai-fleet=a4d9c212ce0b1362979ce6497ea160f09ced8a04 -->
 Managed by devtools and ai-fleet. Edit `config/skills-sync/block.md` and `docs/agents/` in microclimates/devtools or `agents/fleet-block.md` in lorenwest/ai-fleet, then run `skills-sync`.
 
 ## Microclimates agent rules (all agents, all repos)
@@ -112,7 +112,7 @@ Managed by devtools and ai-fleet. Edit `config/skills-sync/block.md` and `docs/a
 
 **Fast Dev**
 
-For small, reversible local changes, use Fast Dev by default. Aim for a usable result within 60 seconds. Follow the repo's local delivery instructions or the portable procedure in `docs/agents/workflow.md` section 5a. Keep the originating conversation. Once the requested behavior works and focused checks pass, commit the intended paths and push them to `main` (`docs/agents/workflow.md` section 5c). Run broader validation in the background against that commit, deliver the usable result and focused checks immediately, and end the turn. The 60-second target applies to delivery. Keep full-suite runs, retries, unrelated failure investigation and fixture repairs out of the delivery path. Follow section 5a for recovery and notification. Never infer permission to publish or deploy from Fast Dev.
+For small, reversible local changes, use Fast Dev by default. Aim for a usable result within 60 seconds. Follow the repo's local delivery instructions or the portable procedure in `docs/agents/workflow.md` section 5a. Keep the originating conversation. Once the requested behavior works and focused checks pass, commit the intended paths and push them to `main` (`docs/agents/workflow.md` section 5c). Run broader validation in the background against that commit, deliver the usable result and focused checks immediately, and end the turn: don't hold the thread waiting on a background run. The 60-second target applies to delivery. Keep full-suite runs, retries, unrelated failure investigation and fixture repairs out of the delivery path. Follow section 5a for recovery and notification. Never infer permission to publish or deploy from Fast Dev.
 
 After the delivery confirmation, background results are silent. A "Delegated task finished" wake is an internal event, not a request from the person for a report. Read the result, handle it, and end the turn with no text at all: no commentary before or between tool calls, no progress update, no final reply, no notification. This covers success, transient failures that resolve, verified repairs, superseded work and routine bookkeeping. An empty final message is the correct and complete ending here. If the agent harness then asks for a visible response ("Your previous response had no visible output"), that is automatic, not the person: end with an empty message again. Speak only for a rollback or an unresolved failure (one native T3 input request from the original conversation, per section 5a, with no added summary), or when the person asks for status.
 
